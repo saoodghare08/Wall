@@ -1,10 +1,10 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { cn, formatCurrency } from '@/lib/utils'
-import { ArrowRight, Calendar, ChevronRight, X, Wallet } from 'lucide-react'
+import { Wallet } from 'lucide-react'
 
 type TransactionType = 'expense' | 'income' | 'transfer'
 
@@ -73,8 +73,8 @@ export function AddTransactionForm({
       txData.transfer_to_account_id = targetAccountId
       // For now, use a 1:1 or mock rate if cross-currency
       // In a full impl, we'd fetch this from the cache/API
-      txData.transfer_amount = isCrossCurrency ? numAmount * 22.5 : numAmount
-      txData.exchange_rate = isCrossCurrency ? 22.5 : 1
+      txData.transfer_amount = isCrossCurrency ? numAmount * 25 : numAmount
+      txData.exchange_rate = isCrossCurrency ? 25 : 1
     } else {
       txData.category_id = categoryId
     }
@@ -232,12 +232,12 @@ export function AddTransactionForm({
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold text-primary uppercase tracking-widest">Rate (Mock)</p>
-                <p className="text-sm font-bold">1 {selectedAccount?.currency} = 22.5 {targetAccount?.currency}</p>
+                <p className="text-sm font-bold">1 {selectedAccount?.currency} = 25 {targetAccount?.currency}</p>
               </div>
               <div className="text-right">
                 <p className="text-[10px] font-bold text-primary uppercase tracking-widest">They Receive</p>
                 <p className="text-lg font-bold text-primary">
-                  {formatCurrency(parseFloat(amount) * 22.5, targetAccount?.currency)}
+                  {formatCurrency(parseFloat(amount) * 25, targetAccount?.currency)}
                 </p>
               </div>
             </div>

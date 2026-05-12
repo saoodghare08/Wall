@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { cn, formatCurrency } from '@/lib/utils'
 import { ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Trash2 } from 'lucide-react'
 import { motion } from 'framer-motion'
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 
 interface TransactionItemProps {
   tx: {
@@ -27,11 +28,10 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
   const supabase = createClient()
   const [isDeleting, setIsDeleting] = useState(false)
   const [revealSide, setRevealSide] = useState<'none' | 'left' | 'right'>('none')
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const handleDelete = async (e: React.MouseEvent) => {
-    e.stopPropagation()
-    if (!confirm('Are you sure you want to delete this transaction?')) return
-    
+  const performDelete = async () => {
     setIsDeleting(true)
     const { error } = await supabase
       .from('transactions')
@@ -39,11 +39,16 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
       .eq('id', tx.id)
 
     if (error) {
-      alert(error.message)
+      setErrorMsg(error.message)
       setIsDeleting(false)
     } else {
       router.refresh()
     }
+  }
+
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setIsConfirmOpen(true)
   }
 
   const handleEdit = (e: React.MouseEvent) => {
@@ -89,7 +94,7 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
           )}
         />
         <button 
-          onClick={handleDelete}
+          onClick={handleDeleteClick}
           disabled={isDeleting}
           className={cn(
             "w-20 h-full flex items-center justify-center transition-opacity",
@@ -156,6 +161,29 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
           </div>
         </div>
       </motion.div>
+
+      {/* Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={isConfirmOpen}
+        onClose={() => setIsConfirmOpen(false)}
+        onConfirm={performDelete}
+        title="Delete Transaction?"
+        description={`This will permanently remove the ${tx.type} of ${formatCurrency(tx.amount, tx.account.currency)} from your records.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+      />
+
+      {/* Error Dialog */}
+      <ConfirmDialog
+        isOpen={!!errorMsg}
+        onClose={() => setErrorMsg(null)}
+        onConfirm={() => setErrorMsg(null)}
+        title="Error"
+        description={errorMsg || ''}
+        confirmText="Okay"
+        cancelText=""
+      />
     </div>
   )
 }

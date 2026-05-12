@@ -198,4 +198,6 @@ values
   ('Entertainment', 'Gamepad2', '#60A5FA', 'expense', true),
   ('Salary', 'Wallet', '#818CF8', 'income', true),
   ('Freelance', 'Laptop', '#A78BFA', 'income', true),
-  ('Gift', 'Gift', '#F472B6', 'income', true);
+  ('Gift', 'Gift', '#F472B6', 'income', true),
+  ('Refund', 'RefreshCcw', '#34D399', 'income', true),
+  ('Other', 'MoreHorizontal', '#94A3B8', 'expense', true);

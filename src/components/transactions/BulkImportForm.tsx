@@ -22,23 +22,30 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
   const [success, setSuccess] = useState(false)
 
   const downloadTemplate = () => {
-    const headers = ['Date (YYYY-MM-DD)', 'Type (income/expense/transfer)', 'Amount', 'Currency', 'Account Name', 'Category Name', 'Note', 'To Account Name (Transfers)']
-    const sample = ['2026-05-09', 'expense', '50.00', 'AED', availableAccounts[0] || 'My Bank', availableCategories[0] || 'Food', 'Lunch', '']
+    const headers = ['Date (YYYY-MM-DD)', 'Type (income/expense/transfer)', 'Amount', 'Currency', 'Account Name', 'Category Name', 'Note', 'To Account Name (Transfers)', 'Exchange Rate']
+    const samples = [
+      ['2026-05-09', 'expense', '50.00', 'AED', availableAccounts[0] || 'My Bank', availableCategories[0] || 'Food', 'Lunch', '', ''],
+      ['2026-05-09', 'income', '5000.00', 'AED', availableAccounts[0] || 'My Bank', 'Salary', 'Monthly Pay', '', ''],
+      ['2026-05-09', 'transfer', '100.00', 'AED', availableAccounts[0] || 'My Bank', '', 'To Savings', availableAccounts[1] || 'Savings Account', '25.0']
+    ]
     
-    let csvContent = "data:text/csv;charset=utf-8," 
-      + headers.join(",") + "\n"
-      + sample.join(",") + "\n\n"
+    const csvString = headers.join(",") + "\n"
+      + samples.map(row => row.join(",")).join("\n") + "\n\n"
       + "# REFERENCE DATA (DO NOT DELETE THIS ROW)\n"
       + "# VALID ACCOUNTS: " + availableAccounts.join(" | ") + "\n"
       + "# VALID CATEGORIES: " + availableCategories.join(" | ")
 
-    const encodedUri = encodeURI(csvContent)
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    
     const link = document.createElement("a")
-    link.setAttribute("href", encodedUri)
+    link.setAttribute("href", url)
     link.setAttribute("download", "transaction_template.csv")
     document.body.appendChild(link)
     link.click()
+    
     document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -72,7 +79,8 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
           accountName: cols[4],
           categoryName: cols[5],
           note: cols[6] || '',
-          toAccountName: cols[7] || ''
+          toAccountName: cols[7] || '',
+          exchangeRate: cols[8] ? parseFloat(cols[8]) : null
         })
       }
       setPreview(data)
@@ -88,30 +96,40 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) throw new Error("Not authenticated")
 
-      // Fetch IDs for accounts and categories
-      const { data: dbAccounts } = await supabase.from('accounts').select('id, name')
+      // Fetch IDs and Currencies for accounts and categories
+      const { data: dbAccounts } = await supabase.from('accounts').select('id, name, currency')
       const { data: dbCategories } = await supabase.from('categories').select('id, name')
 
-      const accountMap = new Map(dbAccounts?.map(a => [a.name, a.id]))
+      const accountMap = new Map(dbAccounts?.map(a => [a.name, a]))
       const categoryMap = new Map(dbCategories?.map(c => [c.name, c.id]))
 
       const transactionsToInsert = preview.map(row => {
-        const accountId = accountMap.get(row.accountName)
+        const fromAccount = accountMap.get(row.accountName)
+        const toAccount = row.toAccountName ? accountMap.get(row.toAccountName) : null
         const categoryId = categoryMap.get(row.categoryName)
-        const toAccountId = row.toAccountName ? accountMap.get(row.toAccountName) : null
 
-        if (!accountId) throw new Error(`Account "${row.accountName}" not found`)
+        if (!fromAccount) throw new Error(`Account "${row.accountName}" not found`)
         
-        return {
+        const tx: any = {
           user_id: user.id,
-          account_id: accountId,
+          account_id: fromAccount.id,
           category_id: categoryId || null,
           amount: row.amount,
           type: row.type,
           date: row.date,
           note: row.note,
-          transfer_to_account_id: toAccountId
         }
+
+        if (row.type === 'transfer' && toAccount) {
+          tx.transfer_to_account_id = toAccount.id
+          const isCrossCurrency = fromAccount.currency !== toAccount.currency
+          // Use manual rate from CSV, or default to 25 if cross-currency
+          const rate = row.exchangeRate || (isCrossCurrency ? 25 : 1) 
+          tx.exchange_rate = rate
+          tx.transfer_amount = row.amount * rate
+        }
+
+        return tx
       })
 
       const { error: insertError } = await supabase
