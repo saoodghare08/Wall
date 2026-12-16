@@ -1,80 +1,95 @@
 import { createClient } from '@/lib/supabase/server'
-import { redirect } from 'next/navigation'
+import { requireUser } from '@/lib/supabase/auth'
+import { getUserExchangeContext } from '@/lib/currency'
+import { convertAmount } from '@/lib/currency-rates'
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader'
-import { BalanceCard } from '@/components/dashboard/BalanceCard'
+import { BalanceCard, type SummaryTransaction } from '@/components/dashboard/BalanceCard'
 import { AccountCarousel } from '@/components/dashboard/AccountCarousel'
 import { TransactionItem } from '@/components/transactions/TransactionItem'
 import Link from 'next/link'
 
 export default async function DashboardPage() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const [user, supabase] = await Promise.all([requireUser(), createClient()])
 
-  if (!user) {
-    redirect('/login')
+  // Execute all dashboard queries + exchange rate lookup in a single parallel round-trip
+  const [profileRes, accountsRes, transactionsRes, summaryTransactionsRes, exchangeCtx] =
+    await Promise.all([
+      supabase
+        .from('profiles')
+        .select('full_name, avatar_url, default_currency')
+        .eq('id', user.id)
+        .maybeSingle(),
+      supabase.from('accounts').select('*').order('is_default', { ascending: false }),
+      supabase
+        .from('transactions')
+        .select(
+          `
+          *,
+          category:categories(name, icon, color),
+          account:accounts!account_id(name, currency),
+          to_account:accounts!transfer_to_account_id(name, currency)
+        `
+        )
+        .order('date', { ascending: false })
+        .limit(5),
+      supabase
+        .from('transactions')
+        .select('amount, type, date, account:accounts!account_id(currency)')
+        .in('type', ['income', 'expense'])
+        .order('date', { ascending: false }),
+      getUserExchangeContext(user.userMetadata),
+    ])
+
+  const profile = profileRes.data
+  const accounts = accountsRes.data
+  const transactions = transactionsRes.data
+
+  if (transactionsRes.error) {
+    console.error('Dashboard Transactions Error:', transactionsRes.error)
+  }
+  if (summaryTransactionsRes.error) {
+    console.error('Summary Stats Error:', summaryTransactionsRes.error)
   }
 
-  // Fetch accounts
-  const { data: accounts } = await supabase
-    .from('accounts')
-    .select('*')
-    .order('is_default', { ascending: false })
+  const meta = user.userMetadata || {}
+  const baseCurrency =
+    profile?.default_currency ||
+    (typeof meta.default_currency === 'string' ? meta.default_currency : null) ||
+    'AED'
 
-  // Fetch recent transactions
-  const { data: transactions, error } = await supabase
-    .from('transactions')
-    .select(`
-      *,
-      category:categories(name, icon, color),
-      account:accounts!account_id(name, currency),
-      to_account:accounts!transfer_to_account_id(name, currency)
-    `)
-    .order('date', { ascending: false })
-    .limit(5)
+  const summaryTransactions: SummaryTransaction[] = (summaryTransactionsRes.data || []).map(
+    (tx) => {
+      const account = Array.isArray(tx.account) ? tx.account[0] : tx.account
+      return {
+        amount: Number(tx.amount) || 0,
+        type: tx.type,
+        date: tx.date,
+        currency: account?.currency || 'AED',
+      }
+    }
+  )
 
-  if (error) {
-    console.error('Dashboard Transactions Error:', error)
-  }
-
-  // Calculate stats for current month
-  const now = new Date()
-  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1)
-  
-  // Fetch all transactions for this month to calculate summary
-  const { data: monthTransactions, error: statsError } = await supabase
-    .from('transactions')
-    .select('amount, type, date, account:accounts!account_id(currency)')
-    .gte('date', firstDayOfMonth.toLocaleDateString('en-CA'))
-
-  if (statsError) {
-    console.error('Monthly Stats Error:', statsError)
-  }
-
-  const monthlyStats = monthTransactions?.reduce((acc, tx) => {
-    // Basic conversion (1 AED = 22.5 INR)
-    const account = Array.isArray(tx.account) ? tx.account[0] : tx.account
-    const amountInAED = account?.currency === 'INR' ? tx.amount / 22.5 : tx.amount
-    
-    if (tx.type === 'income') acc.income += amountInAED
-    if (tx.type === 'expense') acc.expense += amountInAED
-    return acc
-  }, { income: 0, expense: 0 }) || { income: 0, expense: 0 }
-
-  // Calculate total balance across all accounts
-  const totalBalanceAED = accounts?.reduce((acc, curr) => {
-    const val = curr.currency === 'INR' ? curr.balance / 22.5 : curr.balance
-    return acc + val
-  }, 0) || 0
+  const totalBalanceInBase =
+    accounts?.reduce((acc, curr) => {
+      const bal = Number(curr.balance) || 0
+      return acc + convertAmount(bal, curr.currency || 'AED', baseCurrency, exchangeCtx.ratesPerAED)
+    }, 0) || 0
 
   return (
     <div className="flex flex-col min-h-screen">
-      <DashboardHeader />
-      
-      <BalanceCard 
-        totalBalance={totalBalanceAED}
-        income={monthlyStats.income}
-        expense={monthlyStats.expense}
-        currency="AED"
+      <DashboardHeader
+        fullName={profile?.full_name || (typeof meta.full_name === 'string' ? meta.full_name : null)}
+        avatarUrl={
+          profile?.avatar_url || (typeof meta.avatar_url === 'string' ? meta.avatar_url : null)
+        }
+        email={user.email}
+      />
+
+      <BalanceCard
+        totalBalance={totalBalanceInBase}
+        transactions={summaryTransactions}
+        currency={baseCurrency}
+        ratesPerAED={exchangeCtx.ratesPerAED}
       />
 
       <AccountCarousel accounts={accounts || []} />
@@ -83,28 +98,32 @@ export default async function DashboardPage() {
       <div className="px-4 mt-5">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-lg font-bold">Recent Transactions</h3>
-          <Link href="/transactions" className="text-primary text-sm font-medium">View All</Link>
+          <Link href="/transactions" prefetch={true} className="text-primary text-sm font-medium">
+            View All
+          </Link>
         </div>
 
-        <div className="space-y-3">
+        <div>
           {transactions?.length === 0 ? (
             <div className="ios-card p-8 text-center">
               <p className="text-secondary text-sm">No transactions yet.</p>
-              <p className="text-[10px] text-secondary/60 mt-1">Tap + to add your first expense!</p>
+              <p className="text-[10px] text-secondary/60 mt-1">
+                Tap + to add your first expense!
+              </p>
             </div>
           ) : (
-            transactions?.map((tx, index) => (
-              <TransactionItem 
-                key={tx.id} 
-                tx={tx} 
-                isLast={index === transactions.length - 1} 
-              />
-            ))
+            <div className="ios-card overflow-hidden divide-y divide-border/40">
+              {transactions?.map((tx, index) => (
+                <TransactionItem
+                  key={tx.id}
+                  tx={tx}
+                  isLast={index === transactions.length - 1}
+                />
+              ))}
+            </div>
           )}
         </div>
       </div>
     </div>
   )
 }
-
-

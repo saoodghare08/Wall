@@ -5,13 +5,25 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Download, Upload, FileText, CheckCircle2, AlertCircle, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import {
+  FALLBACK_RATES_PER_AED,
+  getCrossRate,
+  type RatesPerAED,
+} from '@/lib/currency-rates'
 
 interface BulkImportFormProps {
   availableAccounts: string[]
   availableCategories: string[]
+  ratesPerAED?: RatesPerAED
+  onSuccess?: () => void
 }
 
-export function BulkImportForm({ availableAccounts, availableCategories }: BulkImportFormProps) {
+export function BulkImportForm({
+  availableAccounts,
+  availableCategories,
+  ratesPerAED = FALLBACK_RATES_PER_AED,
+  onSuccess,
+}: BulkImportFormProps) {
   const router = useRouter()
   const supabase = createClient()
   
@@ -93,8 +105,9 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
     setError(null)
 
     try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) throw new Error("Not authenticated")
+      const { data: claimsData } = await supabase.auth.getClaims()
+      const userId = claimsData?.claims?.sub
+      if (!userId) throw new Error("Not authenticated")
 
       // Fetch IDs and Currencies for accounts and categories
       const { data: dbAccounts } = await supabase.from('accounts').select('id, name, currency')
@@ -111,7 +124,7 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
         if (!fromAccount) throw new Error(`Account "${row.accountName}" not found`)
         
         const tx: any = {
-          user_id: user.id,
+          user_id: userId,
           account_id: fromAccount.id,
           category_id: categoryId || null,
           amount: row.amount,
@@ -123,10 +136,12 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
         if (row.type === 'transfer' && toAccount) {
           tx.transfer_to_account_id = toAccount.id
           const isCrossCurrency = fromAccount.currency !== toAccount.currency
-          // Use manual rate from CSV, or default to 25 if cross-currency
-          const rate = row.exchangeRate || (isCrossCurrency ? 25 : 1) 
-          tx.exchange_rate = rate
-          tx.transfer_amount = row.amount * rate
+          const defaultRate = isCrossCurrency
+            ? getCrossRate(fromAccount.currency, toAccount.currency, ratesPerAED)
+            : 1
+          const rate = row.exchangeRate || defaultRate
+          tx.exchange_rate = Number(rate.toFixed(6))
+          tx.transfer_amount = Number((row.amount * rate).toFixed(2))
         }
 
         return tx
@@ -140,9 +155,13 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
 
       setSuccess(true)
       setTimeout(() => {
-        router.push('/transactions')
+        if (onSuccess) {
+          onSuccess()
+        } else {
+          router.push('/transactions')
+        }
         router.refresh()
-      }, 1500)
+      }, 1200)
     } catch (err: any) {
       setError(err.message)
       setLoading(false)
@@ -162,19 +181,19 @@ export function BulkImportForm({ availableAccounts, availableCategories }: BulkI
   return (
     <div className="space-y-6">
       {/* Template Section */}
-      <div className="ios-card p-4 bg-primary/5 border-primary/20 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
+      <div className="ios-card p-3.5 sm:p-4 bg-primary/5 border-primary/20 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center space-x-3 min-w-0">
+          <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary shrink-0">
             <Download className="w-5 h-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-bold">Need a template?</p>
-            <p className="text-[10px] text-secondary font-medium">Pre-filled with your accounts & categories</p>
+            <p className="text-[10px] text-secondary font-medium leading-snug">Pre-filled with your accounts & categories</p>
           </div>
         </div>
         <button 
           onClick={downloadTemplate}
-          className="bg-white text-primary text-[10px] font-black uppercase px-4 py-2 rounded-lg border border-primary/20 shadow-sm active:scale-95 transition-all"
+          className="bg-white text-primary text-[10px] font-black uppercase px-3.5 py-2 rounded-lg border border-primary/20 shadow-sm active:scale-95 transition-all shrink-0"
         >
           Download
         </button>
