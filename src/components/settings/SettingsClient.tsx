@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
+import { DraggableBottomSheet } from '@/components/shared/DraggableBottomSheet'
 import { useTransactionSheet } from '@/components/transactions/TransactionSheetProvider'
 import { ShortcutsGuideSection } from '@/components/settings/ShortcutsGuideSection'
 import {
@@ -935,48 +936,25 @@ export function SettingsClient({
         </div>
       </div>
 
-      {/* iOS Slide-Up Sheet Modal Container */}
-      <AnimatePresence>
-        {activePanel !== 'none' && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setActivePanel('none')}
-              className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-90"
-            />
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              className="fixed inset-x-0 bottom-0 z-100 bg-background ios-sheet max-h-[90vh] flex flex-col shadow-2xl"
-            >
-              {/* Sheet Drag Handle & Header */}
-              <div className="bg-white ios-sheet px-4 sm:px-5 pt-3 pb-3.5 border-b border-border shrink-0">
-                <div className="w-10 h-1 bg-gray-300 rounded-full mx-auto mb-3" />
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base sm:text-lg font-bold truncate">
-                    {activePanel === 'profile' && 'Edit Profile'}
-                    {activePanel === 'notifications' && 'iOS Notifications'}
-                    {activePanel === 'categories' && 'Manage Categories'}
-                    {activePanel === 'security' && 'Security'}
-                    {activePanel === 'data' && 'Data & Backup'}
-                    {activePanel === 'help' && 'Help Center & Shortcuts'}
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setActivePanel('none')}
-                    className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-secondary active:scale-90 transition-transform"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Scrollable Sheet Body */}
-              <div className="p-4 sm:p-5 overflow-y-auto overflow-x-hidden space-y-5 pb-12">
+      {/* Shared Reusable Draggable iOS Bottom Sheet */}
+      <DraggableBottomSheet
+        isOpen={activePanel !== 'none'}
+        onClose={() => setActivePanel('none')}
+        title={
+          activePanel === 'profile'
+            ? 'Profile & Exchange Rates'
+            : activePanel === 'notifications'
+            ? 'iOS Notifications'
+            : activePanel === 'categories'
+            ? 'Manage Categories'
+            : activePanel === 'security'
+            ? 'Security'
+            : activePanel === 'data'
+            ? 'Data & Backup'
+            : 'Help Center & Shortcuts'
+        }
+        bodyClassName="space-y-5"
+      >
                 {/* 1. PROFILE SHEET */}
                 {activePanel === 'profile' && (
                   <form onSubmit={handleSaveProfile} className="space-y-5">
@@ -1813,11 +1791,7 @@ export function SettingsClient({
                     </a>
                   </div>
                 )}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      </DraggableBottomSheet>
 
       {/* Confirm Clear Transactions */}
       <ConfirmDialog
