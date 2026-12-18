@@ -55,7 +55,9 @@ export const DEFAULT_TYPE_ICON_NAME: Record<string, string> = {
 }
 
 export function isCustomImageIcon(icon?: string | null): icon is string {
-  return Boolean(icon && (icon.startsWith('/') || icon.startsWith('http')))
+  return Boolean(
+    icon && (icon.startsWith('data:image/') || icon.startsWith('/') || icon.startsWith('http'))
+  )
 }
 
 export function resolveAccountLucideIcon(icon?: string | null, type?: string): LucideIcon {

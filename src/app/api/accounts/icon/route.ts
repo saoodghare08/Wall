@@ -1,19 +1,15 @@
 import { NextResponse } from 'next/server'
-import { mkdir, unlink, writeFile } from 'fs/promises'
-import path from 'path'
 import { getVerifiedUser } from '@/lib/supabase/auth'
 
-const ALLOWED_TYPES: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif',
-  'image/svg+xml': 'svg',
-}
-
-const MAX_FILE_SIZE = 3 * 1024 * 1024 // 3 MB
+const ALLOWED_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'image/avif',
+  'image/svg+xml',
+])
 
 export async function POST(request: Request) {
   try {
@@ -24,44 +20,20 @@ export async function POST(request: Request) {
 
     const formData = await request.formData()
     const file = formData.get('icon')
-    const previousIcon = formData.get('previousIcon')
 
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: 'No icon image provided' }, { status: 400 })
+    if (!(file instanceof File) || !ALLOWED_TYPES.has(file.type)) {
+      return NextResponse.json({ error: 'Unsupported icon format' }, { status: 400 })
     }
 
-    const ext = ALLOWED_TYPES[file.type]
-    if (!ext) {
-      return NextResponse.json(
-        { error: 'Unsupported format. Use PNG, JPG, WEBP, SVG, GIF, or AVIF.' },
-        { status: 400 }
-      )
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: 'Icon must be under 3MB.' }, { status: 400 })
-    }
-
-    const iconsDir = path.join(process.cwd(), 'public', 'uploads', 'accounts')
-    await mkdir(iconsDir, { recursive: true })
-
-    // Clean up previous custom uploaded icon if it belonged to this user
-    if (
-      typeof previousIcon === 'string' &&
-      previousIcon.startsWith(`/uploads/accounts/${user.id}-`)
-    ) {
-      const oldName = path.basename(previousIcon)
-      await unlink(path.join(iconsDir, oldName)).catch(() => undefined)
-    }
-
-    const filename = `${user.id}-${Date.now()}.${ext}`
-    const filePath = path.join(iconsDir, filename)
     const buffer = Buffer.from(await file.arrayBuffer())
-    await writeFile(filePath, buffer)
+    if (buffer.byteLength > 100 * 1024) {
+      return NextResponse.json({ error: 'Icon must be under 100KB' }, { status: 400 })
+    }
 
-    return NextResponse.json({ iconUrl: `/uploads/accounts/${filename}` })
+    const iconUrl = `data:${file.type};base64,${buffer.toString('base64')}`
+    return NextResponse.json({ iconUrl })
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Failed to upload icon'
+    const message = err instanceof Error ? err.message : 'Failed to process icon'
     return NextResponse.json({ error: message }, { status: 500 })
   }
 }

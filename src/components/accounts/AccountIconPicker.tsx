@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { fileToCompactWebpDataUrl } from '@/lib/image-to-webp'
 import { ACCOUNT_ICON_OPTIONS, isCustomImageIcon } from './accountIcons'
 
 interface AccountIconPickerProps {
@@ -24,25 +25,17 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
     setUploadError(null)
 
     try {
-      const formData = new FormData()
-      formData.append('icon', file)
-      if (isCustomImageIcon(value)) {
-        formData.append('previousIcon', value)
-      }
-
-      const res = await fetch('/api/accounts/icon', {
-        method: 'POST',
-        body: formData,
+      // Convert directly in browser to ~10KB 128x128 transparent WebP (zero server/filesystem needed)
+      const dataUrl = await fileToCompactWebpDataUrl(file, {
+        maxDimension: 128,
+        cropSquare: false,
+        quality: 0.85,
+        maxBytes: 25 * 1024,
       })
-      const data = await res.json()
 
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to upload icon')
-      }
-
-      onChange(data.iconUrl)
+      onChange(dataUrl)
     } catch (err: unknown) {
-      setUploadError(err instanceof Error ? err.message : 'Icon upload failed')
+      setUploadError(err instanceof Error ? err.message : 'Icon processing failed')
     } finally {
       setUploading(false)
       if (fileRef.current) fileRef.current.value = ''
@@ -62,7 +55,7 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
           className="text-[11px] font-bold text-primary flex items-center gap-1 active:opacity-70 disabled:opacity-40 cursor-pointer"
         >
           <ImagePlus className="w-3.5 h-3.5" />
-          <span>{uploading ? 'Uploading...' : 'Upload Logo'}</span>
+          <span>{uploading ? 'Optimizing...' : 'Upload Logo'}</span>
         </button>
       </div>
 
@@ -84,7 +77,7 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
             </div>
             <div className="min-w-0">
               <p className="text-xs font-bold text-foreground truncate">Custom Bank Logo</p>
-              <p className="text-[10px] text-secondary truncate">Saved in /public/uploads/accounts</p>
+              <p className="text-[10px] text-secondary truncate">Compact WebP ready</p>
             </div>
           </div>
           <button
@@ -115,11 +108,7 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
                   ? 'border-primary ring-2 ring-primary/20'
                   : 'border-border/60 bg-background/50 text-secondary'
               )}
-              style={
-                isSelected
-                  ? { backgroundColor: `${color}15`, color }
-                  : undefined
-              }
+              style={isSelected ? { backgroundColor: `${color}15`, color } : undefined}
             >
               <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
@@ -127,9 +116,7 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
         })}
       </div>
 
-      {uploadError && (
-        <p className="text-[11px] font-bold text-danger">{uploadError}</p>
-      )}
+      {uploadError && <p className="text-[11px] font-bold text-danger">{uploadError}</p>}
     </div>
   )
 }

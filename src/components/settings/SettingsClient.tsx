@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DraggableBottomSheet } from '@/components/shared/DraggableBottomSheet'
+import { fileToCompactWebpDataUrl } from '@/lib/image-to-webp'
 import { useTransactionSheet } from '@/components/transactions/TransactionSheetProvider'
 import { ShortcutsGuideSection } from '@/components/settings/ShortcutsGuideSection'
 import {
@@ -229,19 +230,24 @@ export function SettingsClient({
     }
   }, [])
 
-  // --- Profile & Local Public Folder Avatar Handlers ---
+  // --- Zero-Service ~15KB WebP Base64 Avatar Handlers (100% Serverless / Vercel Safe) ---
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
 
     setUploadingAvatar(true)
     try {
-      const formData = new FormData()
-      formData.append('avatar', file)
+      const compactDataUrl = await fileToCompactWebpDataUrl(file, {
+        maxDimension: 256,
+        cropSquare: true,
+        quality: 0.82,
+        maxBytes: 30 * 1024,
+      })
 
       const res = await fetch('/api/settings/avatar', {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ avatarUrl: compactDataUrl }),
       })
       const data = await res.json()
 
@@ -250,7 +256,7 @@ export function SettingsClient({
       }
 
       setAvatarUrl(data.avatarUrl)
-      showToast('success', 'Profile photo saved to public/uploads/avatars')
+      showToast('success', 'Profile photo updated!')
       router.refresh()
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'Failed to upload image')
@@ -1012,7 +1018,7 @@ export function SettingsClient({
                         )}
                       </div>
                       <p className="text-[10px] text-secondary mt-1">
-                        Saved locally in <code>/public/uploads/avatars</code> (max 5MB)
+                        Auto-compressed to ~15KB WebP in browser
                       </p>
                     </div>
 
@@ -1750,8 +1756,8 @@ export function SettingsClient({
                             a: 'Swipe any account or transaction card to the right to reveal Edit, or swipe left to reveal Delete.',
                           },
                           {
-                            q: 'Where are uploaded profile pictures & bank logos stored?',
-                            a: 'Uploaded profile avatars and custom bank logos are saved directly inside your project’s /public/uploads/ folder.',
+                            q: 'How are uploaded profile pictures & bank logos stored?',
+                            a: 'Photos and logos are resized and compressed in your browser to crisp ~15KB WebP images and stored directly in your account — no external storage buckets needed.',
                           },
                           {
                             q: 'How do multi-currency transfers update balances?',
