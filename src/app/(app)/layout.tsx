@@ -46,8 +46,13 @@ export default async function AppLayout({
       ratesPerAED={exchangeCtx.ratesPerAED}
       rateMode={exchangeCtx.mode}
     >
-      <div className="min-h-screen bg-background pb-28">
-        <main>{children}</main>
+      <div className="relative min-h-[100dvh] bg-background overflow-x-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-0 h-[120px] z-0"
+          style={{ background: 'var(--ambient-glow)' }}
+        />
+        <main className="relative z-10 pb-nav-safe">{children}</main>
         <BottomTabBar avatarUrl={avatarUrl} />
       </div>
     </TransactionSheetProvider>

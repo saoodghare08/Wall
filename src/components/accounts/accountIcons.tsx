@@ -1,5 +1,6 @@
 'use client'
 
+import { createElement } from 'react'
 import {
   Landmark,
   Wallet,
@@ -89,7 +90,7 @@ export function AccountIconBadge({
     return (
       <div
         className={cn(
-          'overflow-hidden flex items-center justify-center shrink-0 bg-white border border-border/40',
+          'overflow-hidden flex items-center justify-center shrink-0 bg-white border border-border shadow-2xs',
           containerClassName
         )}
       >
@@ -103,14 +104,14 @@ export function AccountIconBadge({
     )
   }
 
-  const Icon = resolveAccountLucideIcon(icon, type)
+  const IconComponent = resolveAccountLucideIcon(icon, type)
 
   return (
     <div
       className={cn('flex items-center justify-center shrink-0', containerClassName)}
       style={{ backgroundColor: `${safeColor}15`, color: safeColor }}
     >
-      <Icon className={cn('w-5 h-5', iconClassName)} />
+      {createElement(IconComponent, { className: cn('w-5 h-5', iconClassName) })}
     </div>
   )
 }

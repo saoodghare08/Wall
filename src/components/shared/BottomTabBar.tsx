@@ -8,9 +8,8 @@ import {
   Plus,
   Wallet,
   PieChart,
-  CircleUserRound,
+  Settings,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useTransactionSheet } from '@/components/transactions/TransactionSheetProvider'
 
@@ -19,11 +18,11 @@ interface BottomTabBarProps {
 }
 
 const navTabs = [
-  { name: 'Home', shortName: 'Home', href: '/dashboard', icon: Home },
-  { name: 'Transactions', shortName: 'Activity', href: '/transactions', icon: ArrowLeftRight },
-  { name: 'Accounts', shortName: 'Accounts', href: '/accounts', icon: Wallet },
-  { name: 'Stats', shortName: 'Stats', href: '/stats', icon: PieChart },
-  { name: 'You', shortName: 'You', href: '/settings', icon: CircleUserRound, isProfile: true },
+  { name: 'Home', href: '/dashboard', icon: Home },
+  { name: 'Activity', href: '/transactions', icon: ArrowLeftRight },
+  { name: 'Wallets', href: '/accounts', icon: Wallet },
+  { name: 'Stats', href: '/stats', icon: PieChart },
+  { name: 'Settings', href: '/settings', icon: Settings, isProfile: true },
 ]
 
 export function BottomTabBar({ avatarUrl }: BottomTabBarProps) {
@@ -32,20 +31,18 @@ export function BottomTabBar({ avatarUrl }: BottomTabBarProps) {
 
   return (
     <>
-      {/* Subtle bottom scroll fade so content melts cleanly under the floating glass bar */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 h-24 bg-linear-to-t from-background/90 via-background/40 to-transparent z-40"
+        className="pointer-events-none fixed inset-x-0 bottom-0 h-20 bg-linear-to-t from-background/95 via-background/50 to-transparent z-40"
       />
 
-      {/* iOS 26 WhatsApp-style Floating Liquid Glass Capsule + Detached Action Button */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed inset-x-0 bottom-safe-float z-50 px-3 sm:px-5 pointer-events-none"
+        className="fixed inset-x-0 bottom-safe-float z-50 px-3 sm:px-4 pointer-events-none"
       >
-        <div className="max-w-md mx-auto flex items-center gap-2 sm:gap-2.5">
-          {/* Main Floating Frosted Glass Pill Capsule */}
-          <div className="flex-1 min-w-0 liquid-glass-bar rounded-full p-1 sm:p-1.5 grid grid-cols-5 items-center pointer-events-auto">
+        <div className="max-w-md mx-auto flex items-center gap-2">
+          {/* High-opacity blurred navigation pill — single instant active state, zero label clipping */}
+          <div className="flex-1 min-w-0 liquid-glass-bar rounded-full p-1.5 grid grid-cols-5 gap-0.5 items-center pointer-events-auto">
             {navTabs.map((tab) => {
               const isActive =
                 pathname === tab.href || pathname.startsWith(`${tab.href}/`)
@@ -56,76 +53,60 @@ export function BottomTabBar({ avatarUrl }: BottomTabBarProps) {
                   key={tab.href}
                   href={tab.href}
                   prefetch={true}
+                  aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'relative flex flex-col items-center justify-center py-1.5 px-1 rounded-full min-w-0 select-none transition-colors active:scale-95',
-                    isActive ? 'text-primary' : 'text-foreground/65 hover:text-foreground'
+                    'relative min-h-[46px] flex flex-col items-center justify-center px-1 rounded-full min-w-0 select-none transition-colors active:scale-95 wall-focus',
+                    isActive
+                      ? 'bg-primary-soft text-primary-text'
+                      : 'text-secondary hover:text-foreground'
                   )}
                 >
-                  {/* Sliding Liquid Glass Active Indicator Pill */}
-                  {isActive && (
-                    <motion.span
-                      layoutId="whatsapp-liquid-active-pill"
-                      transition={{
-                        type: 'spring',
-                        stiffness: 440,
-                        damping: 34,
-                        mass: 0.8,
-                      }}
-                      className="absolute inset-0 rounded-full liquid-glass-pill-active"
-                    />
-                  )}
-
-                  {/* Icon or WhatsApp "You" Avatar */}
-                  <span className="relative z-10 flex items-center justify-center h-[22px]">
+                  <span className="flex items-center justify-center h-5">
                     {tab.isProfile && avatarUrl ? (
                       <span
                         className={cn(
-                          'w-[22px] h-[22px] rounded-full overflow-hidden block transition-all',
+                          'w-5 h-5 rounded-full overflow-hidden block',
                           isActive
-                            ? 'ring-2 ring-primary ring-offset-1 ring-offset-white/60'
-                            : 'ring-1 ring-black/15 opacity-90'
+                            ? 'ring-2 ring-primary-text ring-offset-1 ring-offset-card'
+                            : 'ring-1 ring-border-strong opacity-90'
                         )}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={avatarUrl}
-                          alt="You"
+                          alt="Settings"
                           className="w-full h-full object-cover"
                         />
                       </span>
                     ) : (
                       <Icon
-                        className="w-[20px] h-[20px] sm:w-[21px] sm:h-[21px] shrink-0 transition-transform"
-                        strokeWidth={isActive ? 2.4 : 1.85}
+                        className="w-[19px] h-[19px] shrink-0"
+                        strokeWidth={isActive ? 2.4 : 1.9}
                       />
                     )}
                   </span>
-
-                  {/* Crisp iOS SF-style Micro Label */}
                   <span
                     className={cn(
-                      'relative z-10 text-[9.5px] sm:text-[10px] leading-tight mt-0.5 truncate max-w-full px-0.5 tracking-tight',
-                      isActive ? 'font-bold text-primary' : 'font-medium'
+                      'text-[10.5px] leading-none mt-1 whitespace-nowrap tracking-tight',
+                      isActive ? 'font-bold text-primary-text' : 'font-medium'
                     )}
                   >
-                    <span className="hidden min-[380px]:inline">{tab.name}</span>
-                    <span className="min-[380px]:hidden">{tab.shortName}</span>
+                    {tab.name}
                   </span>
                 </Link>
               )
             })}
           </div>
 
-          {/* Detached Floating Circular Liquid Glass '+' Action Button */}
-          <motion.button
+          {/* Single Primary Add Transaction Action (Compact 48x48px FAB) */}
+          <button
             type="button"
-            whileTap={{ scale: 0.9 }}
             onClick={openAddTransaction}
             aria-label="Add Transaction"
-            className="w-[54px] h-[54px] sm:w-[58px] sm:h-[58px] rounded-full liquid-glass-fab flex items-center justify-center text-white shrink-0 pointer-events-auto cursor-pointer"
+            className="w-12 h-12 rounded-full liquid-glass-fab wall-focus flex items-center justify-center shrink-0 pointer-events-auto cursor-pointer active:scale-92 transition-transform"
           >
-            <Plus className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.5} />
-          </motion.button>
+            <Plus className="w-5 h-5" strokeWidth={2.6} />
+          </button>
         </div>
       </nav>
     </>

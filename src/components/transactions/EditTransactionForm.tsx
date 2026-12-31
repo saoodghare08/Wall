@@ -9,7 +9,7 @@ import {
   getCrossRate,
   type RatesPerAED,
 } from '@/lib/currency-rates'
-import { RotateCcw } from 'lucide-react'
+import { RotateCcw, ChevronRight } from 'lucide-react'
 import type { TxAccountOption, TxCategoryOption } from './AddTransactionForm'
 
 type TransactionType = 'expense' | 'income' | 'transfer'
@@ -49,7 +49,6 @@ export function EditTransactionForm({
   ratesPerAED = FALLBACK_RATES_PER_AED,
   rateMode = 'live',
   onSuccess,
-  onCancel,
 }: EditTransactionFormProps) {
   const router = useRouter()
   const supabase = createClient()
@@ -67,7 +66,11 @@ export function EditTransactionForm({
 
   const matchingCategories = categories.filter((c) => !c.type || c.type === type)
   const [categoryId, setCategoryId] = useState(
-    transaction.category_id || matchingCategories[0]?.id || categories[0]?.id || ''
+    transaction.category_id ||
+      matchingCategories.find((c) => !c.name.toLowerCase().includes('adjust'))?.id ||
+      matchingCategories[0]?.id ||
+      categories[0]?.id ||
+      ''
   )
   const [note, setNote] = useState(transaction.note || '')
   const [date, setDate] = useState(transaction.date)
@@ -109,11 +112,11 @@ export function EditTransactionForm({
     if (type === 'transfer') return
     const filtered = categories.filter((c) => !c.type || c.type === type)
     if (filtered.length > 0 && !filtered.some((c) => c.id === categoryId)) {
-      setCategoryId(filtered[0].id)
+      const nonAdjust = filtered.find((c) => !c.name.toLowerCase().includes('adjust'))
+      setCategoryId(nonAdjust?.id || filtered[0].id)
     }
   }, [type, categories, categoryId])
 
-  // If user switches source or destination currency away from the original transaction's pair, load fresh rate
   const handleSourceAccountChange = (newAccId: string) => {
     const prevAcc = accounts.find((a) => a.id === selectedAccountId)
     const nextAcc = accounts.find((a) => a.id === newAccId)
@@ -190,7 +193,7 @@ export function EditTransactionForm({
     }
 
     if (type === 'transfer' && (!targetAccountId || targetAccountId === selectedAccountId)) {
-      setErrorMsg('Please select a different destination account for transfers.')
+      setErrorMsg('Please select a different destination wallet for transfers.')
       return
     }
 
@@ -250,11 +253,23 @@ export function EditTransactionForm({
   }
 
   const parsedRate = parseFloat(customRateStr) || defaultCrossRate
+  const parsedAmt = parseFloat(amount)
+  const isAmountValid = !isNaN(parsedAmt) && parsedAmt > 0
+  const isTransferInvalid =
+    type === 'transfer' && (!targetAccountId || targetAccountId === selectedAccountId)
+  const isSubmitDisabled = loading || !isAmountValid || isTransferInvalid
+
+  const disabledHint = !isAmountValid
+    ? 'Enter an amount above 0 to enable Save'
+    : isTransferInvalid
+    ? 'Select two different wallets for transfer'
+    : null
+
+  const amountCharWidth = Math.min(12, Math.max(4, (amount || '0.00').length + 0.6))
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Segmented Type Selector */}
-      <div className="grid grid-cols-3 bg-white p-1 rounded-xl shadow-xs border border-border/40">
+      <div className="grid grid-cols-3 bg-surface-raised p-1 rounded-2xl border border-border">
         {(['expense', 'income', 'transfer'] as TransactionType[]).map((t) => (
           <button
             key={t}
@@ -262,8 +277,10 @@ export function EditTransactionForm({
             disabled={t === 'transfer' && accounts.length < 2}
             onClick={() => setType(t)}
             className={cn(
-              'py-2 rounded-lg text-xs font-bold capitalize transition-all active:scale-95 disabled:opacity-40',
-              type === t ? 'bg-primary text-white shadow-xs' : 'text-secondary'
+              'min-h-[42px] rounded-xl text-[13px] leading-[18px] font-semibold capitalize transition-all active:scale-95 disabled:opacity-40 wall-focus cursor-pointer',
+              type === t
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-secondary hover:text-foreground'
             )}
           >
             {t}
@@ -271,35 +288,77 @@ export function EditTransactionForm({
         ))}
       </div>
 
-      {/* Amount Input */}
-      <div className="ios-card py-5 px-4 text-center bg-white">
-        <p className="text-secondary text-[10px] font-bold uppercase tracking-widest mb-1">
+      {/* Centered Amount Unit (Capped at 28px) */}
+      <label className="wall-card py-4 px-4 text-center bg-card block cursor-text">
+        <p className="text-secondary text-[12px] leading-[16px] font-semibold mb-1">
           {type === 'transfer' ? 'You Send' : 'Amount'}
         </p>
-        <div className="flex items-center justify-center space-x-1.5">
-          <span className="text-lg sm:text-xl font-bold text-secondary shrink-0">
+        <div className="inline-flex items-baseline justify-center gap-1.5 max-w-full mx-auto">
+          <span className="text-[18px] leading-[24px] font-bold text-secondary shrink-0">
             {selectedAccount?.currency}
           </span>
           <input
             type="number"
+            inputMode="decimal"
             step="0.01"
             required
             value={amount}
             onChange={(e) => handleAmountChange(e.target.value)}
-            className="text-4xl sm:text-5xl font-bold w-full max-w-[200px] min-w-0 outline-none text-center bg-transparent"
+            style={{ width: `${amountCharWidth}ch` }}
+            className="text-[28px] leading-[34px] tabular-nums font-bold min-w-[4ch] max-w-[190px] outline-none placeholder:text-secondary/45 text-left bg-transparent text-foreground"
           />
         </div>
-      </div>
+      </label>
 
-      <div className="ios-card overflow-hidden">
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
-          <span className="text-sm font-medium text-secondary shrink-0">
-            {type === 'transfer' ? 'From Account' : 'Account'}
+      {/* Quick Category Chips (Preserving DB category colors) */}
+      {type !== 'transfer' && matchingCategories.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-[12px] leading-[16px] font-semibold text-secondary px-1">
+            Category
+          </p>
+          <div className="relative">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pr-8 pb-0.5">
+              {matchingCategories.map((c) => {
+                const isSelected = c.id === categoryId
+                const dotColor = c.color || '#3B82F6'
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCategoryId(c.id)}
+                    className={cn(
+                      'min-h-[38px] px-3 rounded-xl text-[13px] leading-[18px] font-semibold border inline-flex items-center gap-2 shrink-0 transition-all active:scale-95 cursor-pointer wall-focus',
+                      isSelected
+                        ? 'bg-primary-soft text-primary-text border-primary'
+                        : 'bg-card text-foreground border-border hover:bg-surface-hover'
+                    )}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: dotColor }}
+                    />
+                    <span>{c.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-background to-transparent"
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="wall-card overflow-hidden divide-y divide-border">
+        <div className="px-4 min-h-[48px] flex items-center justify-between gap-4 bg-card">
+          <span className="text-[13px] font-medium text-secondary shrink-0">
+            {type === 'transfer' ? 'From Wallet' : 'Wallet'}
           </span>
           <select
             value={selectedAccountId}
             onChange={(e) => handleSourceAccountChange(e.target.value)}
-            className="text-sm font-bold outline-none bg-transparent text-right min-w-0 truncate"
+            className="text-[14px] font-semibold text-foreground outline-none bg-transparent text-right min-w-0 truncate wall-focus rounded-lg px-1 py-1 cursor-pointer"
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -310,12 +369,12 @@ export function EditTransactionForm({
         </div>
 
         {type === 'transfer' && (
-          <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
-            <span className="text-sm font-medium text-secondary shrink-0">To Account</span>
+          <div className="px-4 min-h-[48px] flex items-center justify-between gap-4 bg-card">
+            <span className="text-[13px] font-medium text-secondary shrink-0">To Wallet</span>
             <select
               value={targetAccountId}
               onChange={(e) => handleTargetAccountChange(e.target.value)}
-              className="text-sm font-bold outline-none bg-transparent text-primary text-right min-w-0 truncate"
+              className="text-[14px] font-semibold outline-none bg-transparent text-primary-text text-right min-w-0 truncate wall-focus rounded-lg px-1 py-1 cursor-pointer"
             >
               {accounts
                 .filter((a) => a.id !== selectedAccountId)
@@ -328,58 +387,43 @@ export function EditTransactionForm({
           </div>
         )}
 
-        {type !== 'transfer' && (
-          <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
-            <span className="text-sm font-medium text-secondary shrink-0">Category</span>
-            <select
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className="text-sm font-bold outline-none bg-transparent text-right min-w-0 truncate"
-            >
-              {matchingCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+        <label className="px-4 min-h-[48px] flex items-center justify-between gap-4 bg-card cursor-pointer">
+          <span className="text-[13px] font-medium text-secondary shrink-0">Date</span>
+          <div className="flex items-center gap-1 min-w-0">
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="text-[14px] font-semibold text-foreground outline-none bg-transparent text-right min-w-0 wall-focus rounded-lg px-1 cursor-pointer"
+            />
+            <ChevronRight className="w-4 h-4 text-secondary shrink-0" />
           </div>
-        )}
+        </label>
 
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
-          <span className="text-sm font-medium text-secondary shrink-0">Date</span>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="text-sm font-bold outline-none bg-transparent text-right min-w-0"
-          />
-        </div>
-
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-white">
-          <span className="text-sm font-medium text-secondary shrink-0">Note</span>
+        <label className="px-4 min-h-[48px] flex items-center gap-3 bg-card">
+          <span className="text-[13px] font-medium text-secondary w-14 shrink-0">Note</span>
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Add a description..."
-            className="text-sm min-w-0 flex-1 outline-none bg-transparent text-right"
+            placeholder="Carrefour, Karak, monthly bill..."
+            className="text-[14px] text-foreground placeholder:text-secondary/65 min-w-0 flex-1 outline-none bg-transparent text-left"
           />
-        </div>
+        </label>
       </div>
 
-      {/* Editable Cross-Currency Conversion Card */}
       {type === 'transfer' && isCrossCurrency && (
-        <div className="ios-card p-4 bg-primary/5 border border-primary/15 space-y-3">
+        <div className="wall-card p-3.5 bg-primary-soft border border-border-strong space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-black text-primary uppercase tracking-widest">
+            <span className="text-[12px] font-semibold text-primary-text">
               Transfer Exchange Rate
             </span>
             <button
               type="button"
               onClick={handleUseCurrentRate}
-              className="text-[10px] font-bold text-primary flex items-center gap-1 cursor-pointer"
+              className="min-h-[36px] px-2.5 rounded-lg wall-focus text-[12px] font-semibold text-primary-text flex items-center gap-1 cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3.5 h-3.5" />
               <span>
                 Use {rateMode === 'manual' ? 'Configured' : 'Live'} (
                 {formatRateInput(defaultCrossRate)})
@@ -387,10 +431,10 @@ export function EditTransactionForm({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="bg-white rounded-xl p-2.5 border border-border/60">
-              <p className="text-[9px] font-bold text-secondary uppercase">
-                1 {selectedAccount?.currency} = ({targetAccount?.currency})
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="bg-card rounded-xl p-2.5 border border-border">
+              <p className="text-[12px] font-medium text-secondary">
+                1 {selectedAccount?.currency} → {targetAccount?.currency}
               </p>
               <input
                 type="number"
@@ -398,18 +442,18 @@ export function EditTransactionForm({
                 min="0.000001"
                 value={customRateStr}
                 onChange={(e) => handleRateInputChange(e.target.value)}
-                className="text-sm font-black text-foreground w-full outline-none bg-transparent mt-0.5"
+                className="text-[15px] tabular-nums font-bold text-foreground w-full outline-none bg-transparent mt-0.5"
               />
               {parsedRate > 0 && parsedRate < 1 && (
-                <p className="text-[9px] text-secondary mt-0.5 truncate">
-                  (1 {targetAccount?.currency} ≈ {(1 / parsedRate).toFixed(2)}{' '}
-                  {selectedAccount?.currency})
+                <p className="text-[12px] text-secondary mt-0.5">
+                  1 {targetAccount?.currency} ≈ {(1 / parsedRate).toFixed(2)}{' '}
+                  {selectedAccount?.currency}
                 </p>
               )}
             </div>
 
-            <div className="bg-white rounded-xl p-2.5 border border-primary/30">
-              <p className="text-[9px] font-bold text-primary uppercase">
+            <div className="bg-card rounded-xl p-2.5 border border-border-strong">
+              <p className="text-[12px] font-medium text-primary-text truncate">
                 {targetAccount?.name} Receives ({targetAccount?.currency})
               </p>
               <input
@@ -418,7 +462,7 @@ export function EditTransactionForm({
                 min="0.01"
                 value={receivedAmountStr}
                 onChange={(e) => handleReceivedInputChange(e.target.value)}
-                className="text-sm font-black text-primary w-full outline-none bg-transparent mt-0.5"
+                className="text-[15px] tabular-nums font-bold text-primary-text w-full outline-none bg-transparent mt-0.5"
               />
             </div>
           </div>
@@ -426,21 +470,21 @@ export function EditTransactionForm({
       )}
 
       {errorMsg && (
-        <p className="text-xs font-bold text-danger text-center px-2">{errorMsg}</p>
+        <p role="alert" className="text-[12px] font-semibold text-danger text-center px-2">
+          {errorMsg}
+        </p>
       )}
 
-      <div className="flex gap-3 pt-1">
-        <button
-          type="button"
-          onClick={() => (onCancel ? onCancel() : router.back())}
-          className="flex-1 bg-gray-200/80 text-secondary py-3.5 rounded-2xl font-bold active:scale-95 transition-all"
-        >
-          Cancel
-        </button>
+      <div className="pt-1 space-y-1.5">
+        {disabledHint && !loading && (
+          <p className="text-[12px] leading-[16px] text-secondary text-center">
+            {disabledHint}
+          </p>
+        )}
         <button
           type="submit"
-          disabled={loading || !amount}
-          className="flex-2 bg-primary text-white py-3.5 px-6 rounded-2xl font-bold shadow-lg shadow-primary/20 active:scale-95 transition-all disabled:opacity-50"
+          disabled={isSubmitDisabled}
+          className="w-full h-12 px-6 rounded-2xl wall-btn-primary wall-focus text-[15px] leading-[21px] font-semibold shadow-sm cursor-pointer"
         >
           {loading ? 'Updating...' : 'Save Changes'}
         </button>

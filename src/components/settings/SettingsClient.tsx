@@ -9,6 +9,7 @@ import { DraggableBottomSheet } from '@/components/shared/DraggableBottomSheet'
 import { fileToCompactWebpDataUrl } from '@/lib/image-to-webp'
 import { useTransactionSheet } from '@/components/transactions/TransactionSheetProvider'
 import { ShortcutsGuideSection } from '@/components/settings/ShortcutsGuideSection'
+import { useTheme, type ThemePreference } from '@/components/shared/ThemeProvider'
 import {
   DEFAULT_CURRENCY_PREFS,
   FALLBACK_RATES_PER_AED,
@@ -43,6 +44,9 @@ import {
   CheckCircle2,
   Sparkles,
   RefreshCw,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react'
 
 interface CategoryItem {
@@ -127,6 +131,7 @@ export function SettingsClient({
   const router = useRouter()
   const supabase = createClient()
   const { openImportTransactions } = useTransactionSheet()
+  const { theme, setTheme } = useTheme()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [activePanel, setActivePanel] = useState<ActivePanel>('none')
@@ -731,7 +736,7 @@ export function SettingsClient({
   const systemCategories = categories.filter((c) => !c.user_id)
 
   return (
-    <div className="pb-24">
+    <div className="max-w-3xl mx-auto pb-6">
       {/* Toast Banner */}
       <AnimatePresence>
         {toast && (
@@ -743,16 +748,16 @@ export function SettingsClient({
           >
             <div
               className={cn(
-                'px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-bold max-w-sm w-full pointer-events-auto border backdrop-blur-md',
+                'px-4 py-3 rounded-2xl shadow-xl flex items-center gap-3 t-meta font-semibold max-w-sm w-full pointer-events-auto border backdrop-blur-md bg-card',
                 toast.type === 'success'
-                  ? 'bg-white/95 text-foreground border-success/30'
-                  : 'bg-white/95 text-danger border-danger/30'
+                  ? 'text-foreground border-success-border'
+                  : 'text-danger border-danger-border'
               )}
             >
               {toast.type === 'success' ? (
-                <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-danger shrink-0" />
+                <AlertCircle className="w-5 h-5 text-danger shrink-0" />
               )}
               <span className="leading-snug">{toast.message}</span>
             </div>
@@ -761,8 +766,8 @@ export function SettingsClient({
       </AnimatePresence>
 
       {/* Header */}
-      <div className="pt-6 sm:pt-8 px-4 sm:px-6 pb-4">
-        <h1 className="text-2xl sm:text-3xl font-bold">Settings</h1>
+      <div className="pt-5 px-4 sm:px-6 pb-4 flex items-center justify-between gap-4">
+        <h1 className="text-[20px] leading-[26px] font-bold text-foreground">Settings</h1>
       </div>
 
       {/* Apple ID-style Profile Hero Card */}
@@ -770,157 +775,190 @@ export function SettingsClient({
         <button
           type="button"
           onClick={() => setActivePanel('profile')}
-          className="w-full ios-card p-4 flex items-center justify-between bg-white active:bg-gray-50 transition-colors text-left"
+          className="w-full wall-card p-4 flex items-center justify-between bg-card hover:bg-surface-hover/60 active:bg-surface-hover transition-colors text-left wall-focus cursor-pointer"
         >
-          <div className="flex items-center space-x-3.5 min-w-0">
-            <div className="w-14 h-14 rounded-full bg-primary/10 text-primary flex items-center justify-center overflow-hidden border border-border/50 shrink-0">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 rounded-full bg-primary-soft text-primary-text flex items-center justify-center overflow-hidden border border-border shrink-0">
               {avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={avatarUrl} alt={displayName} className="w-full h-full object-cover" />
               ) : (
-                <span className="text-lg font-black">{initials}</span>
+                <span className="t-title font-bold">{initials}</span>
               )}
             </div>
             <div className="min-w-0">
-              <h2 className="text-base font-bold text-foreground truncate">{displayName}</h2>
-              <p className="text-xs text-secondary truncate">{email}</p>
-              <div className="flex items-center gap-1.5 mt-1">
-                <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+              <h2 className="t-body font-bold text-foreground truncate">{displayName}</h2>
+              <p className="t-meta text-secondary truncate">{email}</p>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="t-meta font-semibold bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg">
                   {defaultCurrency}
                 </span>
                 {notifPrefs.pushEnabled && (
-                  <span className="text-[10px] font-bold bg-success/10 text-success px-2 py-0.5 rounded-full">
+                  <span className="t-meta font-semibold bg-success-bg text-success px-2 py-0.5 rounded-lg">
                     Push On
                   </span>
                 )}
               </div>
             </div>
           </div>
-          <ChevronRight className="w-5 h-5 text-border shrink-0" />
+          <ChevronRight className="w-5 h-5 text-secondary shrink-0" />
         </button>
       </div>
 
       {/* Grouped Settings Sections */}
-      <div className="px-4 sm:px-6 space-y-6 sm:space-y-7">
+      <div className="px-4 sm:px-6 space-y-6">
+        {/* Appearance / Theme Switcher */}
+        <div className="space-y-2">
+          <h4 className="t-meta font-semibold text-secondary ml-1">Appearance</h4>
+          <div className="wall-card p-2 bg-card grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'light', label: 'Light', icon: Sun },
+                { id: 'dark', label: 'Dark', icon: Moon },
+                { id: 'system', label: 'System', icon: Monitor },
+              ] as { id: ThemePreference; label: string; icon: typeof Sun }[]
+            ).map((opt) => {
+              const Icon = opt.icon
+              const isSelected = theme === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTheme(opt.id)}
+                  className={cn(
+                    'h-12 rounded-xl t-meta font-semibold flex items-center justify-center gap-2 transition-all wall-focus cursor-pointer',
+                    isSelected
+                      ? 'wall-btn-primary shadow-xs'
+                      : 'text-secondary hover:bg-surface-hover hover:text-foreground'
+                  )}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{opt.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         {/* Account & Preferences */}
         <div className="space-y-2">
-          <h4 className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
-            Account & Preferences
+          <h4 className="t-meta font-semibold text-secondary ml-1">
+            Account &amp; Preferences
           </h4>
-          <div className="ios-card overflow-hidden">
+          <div className="wall-card overflow-hidden divide-y divide-border">
             <button
               type="button"
               onClick={() => setActivePanel('profile')}
-              className="w-full px-4 py-3.5 flex items-center justify-between bg-white active:bg-gray-50 transition-colors border-b border-border"
+              className="w-full px-4 min-h-[56px] flex items-center justify-between bg-card hover:bg-surface-hover/60 active:bg-surface-hover transition-colors wall-focus cursor-pointer"
             >
-              <div className="flex items-center space-x-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                  <User className="w-4 h-4 text-primary" />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-primary-soft flex items-center justify-center shrink-0">
+                  <User className="w-5 h-5 text-primary-text" />
                 </div>
-                <span className="text-sm font-medium truncate">Profile & Exchange Rates</span>
+                <span className="t-body font-medium text-foreground truncate">Profile &amp; Exchange Rates</span>
               </div>
-              <div className="flex items-center space-x-2 shrink-0 ml-2">
-                <span className="text-xs font-bold text-secondary">
-                  {defaultCurrency} • {rateMode === 'manual' ? 'Manual' : 'Live'}
+              <div className="flex items-center gap-2 shrink-0 ml-2">
+                <span className="t-meta font-semibold text-secondary">
+                  {defaultCurrency} · {rateMode === 'manual' ? 'Manual' : 'Live'}
                 </span>
-                <ChevronRight className="w-4 h-4 text-border" />
+                <ChevronRight className="w-4 h-4 text-secondary" />
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => setActivePanel('notifications')}
-              className="w-full px-4 py-3.5 flex items-center justify-between bg-white active:bg-gray-50 transition-colors border-b border-border"
+              className="w-full px-4 min-h-[56px] flex items-center justify-between bg-card hover:bg-surface-hover/60 active:bg-surface-hover transition-colors wall-focus cursor-pointer"
             >
-              <div className="flex items-center space-x-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-danger/10 flex items-center justify-center shrink-0">
-                  <Bell className="w-4 h-4 text-danger" />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-danger-bg flex items-center justify-center shrink-0">
+                  <Bell className="w-5 h-5 text-danger" />
                 </div>
-                <span className="text-sm font-medium truncate">iOS Notifications & Alerts</span>
+                <span className="t-body font-medium text-foreground truncate">iOS Notifications &amp; Alerts</span>
               </div>
-              <div className="flex items-center space-x-2 shrink-0 ml-2">
+              <div className="flex items-center gap-2 shrink-0 ml-2">
                 <span
                   className={cn(
-                    'text-xs font-bold',
+                    't-meta font-semibold',
                     notifPrefs.pushEnabled ? 'text-success' : 'text-secondary'
                   )}
                 >
                   {notifPrefs.pushEnabled ? 'On' : 'Off'}
                 </span>
-                <ChevronRight className="w-4 h-4 text-border" />
+                <ChevronRight className="w-4 h-4 text-secondary" />
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => setActivePanel('categories')}
-              className="w-full px-4 py-3.5 flex items-center justify-between bg-white active:bg-gray-50 transition-colors border-b border-border"
+              className="w-full px-4 min-h-[56px] flex items-center justify-between bg-card hover:bg-surface-hover/60 active:bg-surface-hover transition-colors wall-focus cursor-pointer"
             >
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 rounded-lg bg-warning/10 flex items-center justify-center">
-                  <Tag className="w-4 h-4 text-warning" />
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-warning/15 flex items-center justify-center">
+                  <Tag className="w-5 h-5 text-warning" />
                 </div>
-                <span className="text-sm font-medium">Categories</span>
+                <span className="t-body font-medium text-foreground">Categories</span>
               </div>
-              <div className="flex items-center space-x-2">
-                <span className="text-xs font-bold text-secondary">{categories.length}</span>
-                <ChevronRight className="w-4 h-4 text-border" />
+              <div className="flex items-center gap-2">
+                <span className="t-meta font-semibold text-secondary tabular-nums">{categories.length}</span>
+                <ChevronRight className="w-4 h-4 text-secondary" />
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => setActivePanel('security')}
-              className="w-full px-4 py-3.5 flex items-center justify-between bg-white active:bg-gray-50 transition-colors"
+              className="w-full px-4 min-h-[56px] flex items-center justify-between bg-card hover:bg-surface-hover/60 active:bg-surface-hover transition-colors wall-focus cursor-pointer"
             >
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center">
-                  <Shield className="w-4 h-4 text-success" />
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-success-bg flex items-center justify-center">
+                  <Shield className="w-5 h-5 text-success" />
                 </div>
-                <span className="text-sm font-medium">Security & Password</span>
+                <span className="t-body font-medium text-foreground">Security &amp; Password</span>
               </div>
-              <ChevronRight className="w-4 h-4 text-border" />
+              <ChevronRight className="w-4 h-4 text-secondary" />
             </button>
           </div>
         </div>
 
         {/* Data & Support */}
         <div className="space-y-2">
-          <h4 className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
-            Data & Support
+          <h4 className="t-meta font-semibold text-secondary ml-1">
+            Data &amp; Support
           </h4>
-          <div className="ios-card overflow-hidden">
+          <div className="wall-card overflow-hidden divide-y divide-border">
             <button
               type="button"
               onClick={() => setActivePanel('data')}
-              className="w-full px-4 py-3.5 flex items-center justify-between bg-white active:bg-gray-50 transition-colors border-b border-border"
+              className="w-full px-4 min-h-[56px] flex items-center justify-between bg-card hover:bg-surface-hover/60 active:bg-surface-hover transition-colors wall-focus cursor-pointer"
             >
-              <div className="flex items-center space-x-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center shrink-0">
-                  <Database className="w-4 h-4 text-purple-600" />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-purple-500/15 flex items-center justify-center shrink-0">
+                  <Database className="w-5 h-5 text-purple-500" />
                 </div>
-                <span className="text-sm font-medium truncate">Data, Export & Reset</span>
+                <span className="t-body font-medium text-foreground truncate">Data, Export &amp; Reset</span>
               </div>
-              <div className="flex items-center space-x-2 shrink-0 ml-2">
-                <span className="text-xs text-secondary font-medium">
+              <div className="flex items-center gap-2 shrink-0 ml-2">
+                <span className="t-meta text-secondary font-medium tabular-nums">
                   {transactionCount} tx
                 </span>
-                <ChevronRight className="w-4 h-4 text-border" />
+                <ChevronRight className="w-4 h-4 text-secondary" />
               </div>
             </button>
 
             <button
               type="button"
               onClick={() => setActivePanel('help')}
-              className="w-full px-4 py-3.5 flex items-center justify-between bg-white active:bg-gray-50 transition-colors"
+              className="w-full px-4 min-h-[56px] flex items-center justify-between bg-card hover:bg-surface-hover/60 active:bg-surface-hover transition-colors wall-focus cursor-pointer"
             >
-              <div className="flex items-center space-x-3 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
-                  <HelpCircle className="w-4 h-4 text-blue-600" />
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-primary-soft flex items-center justify-center shrink-0">
+                  <HelpCircle className="w-5 h-5 text-primary-text" />
                 </div>
-                <span className="text-sm font-medium truncate">Help Center & iPhone Shortcuts</span>
+                <span className="t-body font-medium text-foreground truncate">Help Center &amp; iPhone Shortcuts</span>
               </div>
-              <ChevronRight className="w-4 h-4 text-border shrink-0 ml-2" />
+              <ChevronRight className="w-4 h-4 text-secondary shrink-0 ml-2" />
             </button>
           </div>
         </div>
@@ -929,15 +967,15 @@ export function SettingsClient({
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full ios-card p-4 flex items-center justify-center space-x-2 bg-white text-danger font-bold active:bg-danger/5 transition-colors"
+          className="w-full min-h-[56px] wall-card px-4 flex items-center justify-center gap-2 bg-card hover:bg-danger-bg text-danger t-body font-bold transition-colors wall-focus cursor-pointer"
         >
           <LogOut className="w-5 h-5" />
           <span>Log Out</span>
         </button>
 
         <div className="text-center py-2">
-          <p className="text-[10px] text-secondary font-bold uppercase tracking-widest">
-            Wall Expense Tracker v1.1.0 • JWT Secured
+          <p className="t-meta text-secondary font-medium">
+            Wall Expense Tracker v1.2.0 · JWT Secured
           </p>
         </div>
       </div>
@@ -966,7 +1004,7 @@ export function SettingsClient({
                   <form onSubmit={handleSaveProfile} className="space-y-5">
                     <div className="flex flex-col items-center py-2">
                       <div className="relative">
-                        <div className="w-24 h-24 rounded-full bg-primary/10 text-primary flex items-center justify-center overflow-hidden border-2 border-white shadow-md">
+                        <div className="w-24 h-24 rounded-full bg-primary-soft text-primary-text flex items-center justify-center overflow-hidden border-2 border-card shadow-md">
                           {avatarUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -1022,29 +1060,29 @@ export function SettingsClient({
                       </p>
                     </div>
 
-                    <div className="ios-card overflow-hidden">
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
+                    <div className="wall-card overflow-hidden divide-y divide-border">
+                      <div className="px-4 min-h-[52px] flex items-center justify-between gap-3 bg-card">
                         <span className="text-sm font-medium text-secondary shrink-0">Full Name</span>
                         <input
                           type="text"
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Your Name"
-                          className="text-sm font-bold text-right outline-none bg-transparent min-w-0 flex-1"
+                          className="text-sm font-bold text-right outline-none bg-transparent min-w-0 flex-1 text-foreground"
                         />
                       </div>
 
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
+                      <div className="px-4 min-h-[52px] flex items-center justify-between gap-3 bg-card">
                         <span className="text-sm font-medium text-secondary shrink-0">Email</span>
                         <span className="text-sm font-medium text-secondary truncate min-w-0 text-right">{email}</span>
                       </div>
 
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-white">
+                      <div className="px-4 min-h-[52px] flex items-center justify-between gap-3 bg-card">
                         <span className="text-sm font-medium text-secondary shrink-0">Default Currency</span>
                         <select
                           value={defaultCurrency}
                           onChange={(e) => setDefaultCurrency(e.target.value)}
-                          className="text-sm font-bold text-primary outline-none bg-transparent text-right min-w-0 max-w-[160px] sm:max-w-none truncate"
+                          className="text-sm font-bold text-primary-text outline-none bg-transparent text-right min-w-0 max-w-[180px] sm:max-w-none truncate"
                         >
                           {CURRENCIES.map((c) => (
                             <option key={c.code} value={c.code}>
@@ -1074,16 +1112,16 @@ export function SettingsClient({
                         </button>
                       </div>
 
-                      <div className="ios-card p-3.5 bg-white space-y-3">
-                        <div className="grid grid-cols-2 bg-background p-1 rounded-xl">
+                      <div className="wall-card p-4 bg-card space-y-3">
+                        <div className="grid grid-cols-2 bg-surface-raised p-1 rounded-xl border border-border">
                           <button
                             type="button"
                             onClick={() => setRateMode('live')}
                             className={cn(
-                              'py-2 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                              'min-h-[40px] py-2 rounded-lg text-xs font-bold transition-all cursor-pointer wall-focus',
                               rateMode === 'live'
-                                ? 'bg-white text-foreground shadow-2xs'
-                                : 'text-secondary'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-secondary hover:text-foreground'
                             )}
                           >
                             Live Market API
@@ -1092,10 +1130,10 @@ export function SettingsClient({
                             type="button"
                             onClick={() => setRateMode('manual')}
                             className={cn(
-                              'py-2 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                              'min-h-[40px] py-2 rounded-lg text-xs font-bold transition-all cursor-pointer wall-focus',
                               rateMode === 'manual'
-                                ? 'bg-white text-foreground shadow-2xs'
-                                : 'text-secondary'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-secondary hover:text-foreground'
                             )}
                           >
                             Manual Custom
@@ -1214,9 +1252,9 @@ export function SettingsClient({
                     )}
 
                     {/* Device Status Pill */}
-                    <div className="ios-card p-3.5 bg-white flex items-center justify-between gap-2">
+                    <div className="wall-card p-4 bg-card flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Sparkles className="w-4 h-4 text-primary shrink-0" />
+                        <Sparkles className="w-4 h-4 text-primary-text shrink-0" />
                         <div className="min-w-0">
                           <p className="text-xs font-bold truncate">
                             {isStandalone
@@ -1234,8 +1272,8 @@ export function SettingsClient({
                         className={cn(
                           'text-[10px] font-black uppercase px-2.5 py-1 rounded-full shrink-0',
                           notifPrefs.pushEnabled
-                            ? 'bg-success/10 text-success'
-                            : 'bg-gray-100 text-secondary'
+                            ? 'bg-success-bg text-success'
+                            : 'bg-surface-raised text-secondary border border-border'
                         )}
                       >
                         {notifPrefs.pushEnabled ? 'Subscribed' : 'Inactive'}
@@ -1243,12 +1281,12 @@ export function SettingsClient({
                     </div>
 
                     {/* Master Push Toggle + Granular Controls */}
-                    <div className="ios-card overflow-hidden">
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
+                    <div className="wall-card overflow-hidden divide-y divide-border">
+                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-card">
                         <div className="min-w-0">
                           <p className="text-sm font-bold">Allow Push Notifications</p>
                           <p className="text-[11px] text-secondary leading-snug">
-                            Native lock-screen & banner alerts
+                            Native lock-screen &amp; banner alerts
                           </p>
                         </div>
                         <button
@@ -1256,8 +1294,8 @@ export function SettingsClient({
                           disabled={notifBusy}
                           onClick={handleTogglePush}
                           className={cn(
-                            'w-12 h-7 rounded-full transition-colors relative shrink-0 disabled:opacity-50',
-                            notifPrefs.pushEnabled ? 'bg-success' : 'bg-gray-200'
+                            'w-12 h-7 rounded-full transition-colors relative shrink-0 disabled:opacity-50 cursor-pointer wall-focus',
+                            notifPrefs.pushEnabled ? 'bg-success' : 'bg-border-strong'
                           )}
                         >
                           <span
@@ -1269,7 +1307,7 @@ export function SettingsClient({
                         </button>
                       </div>
 
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
+                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-card">
                         <div className="min-w-0">
                           <p className="text-sm font-medium">Transaction Alerts</p>
                           <p className="text-[11px] text-secondary leading-snug">
@@ -1284,8 +1322,8 @@ export function SettingsClient({
                             })
                           }
                           className={cn(
-                            'w-12 h-7 rounded-full transition-colors relative shrink-0',
-                            notifPrefs.transactionAlerts ? 'bg-primary' : 'bg-gray-200'
+                            'w-12 h-7 rounded-full transition-colors relative shrink-0 cursor-pointer wall-focus',
+                            notifPrefs.transactionAlerts ? 'bg-primary' : 'bg-border-strong'
                           )}
                         >
                           <span
@@ -1297,7 +1335,7 @@ export function SettingsClient({
                         </button>
                       </div>
 
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
+                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-card">
                         <div className="min-w-0">
                           <p className="text-sm font-medium">Large Expense Warning</p>
                           <p className="text-[11px] text-secondary leading-snug">
@@ -1312,8 +1350,8 @@ export function SettingsClient({
                             })
                           }
                           className={cn(
-                            'w-12 h-7 rounded-full transition-colors relative shrink-0',
-                            notifPrefs.largeExpenseAlert ? 'bg-primary' : 'bg-gray-200'
+                            'w-12 h-7 rounded-full transition-colors relative shrink-0 cursor-pointer wall-focus',
+                            notifPrefs.largeExpenseAlert ? 'bg-primary' : 'bg-border-strong'
                           )}
                         >
                           <span
@@ -1326,7 +1364,7 @@ export function SettingsClient({
                       </div>
 
                       {notifPrefs.largeExpenseAlert && (
-                        <div className="px-4 py-3 flex items-center justify-between border-b border-border bg-gray-50/70">
+                        <div className="px-4 py-3 flex items-center justify-between bg-surface-raised">
                           <span className="text-xs font-bold text-secondary">
                             Alert Threshold ({defaultCurrency})
                           </span>
@@ -1345,12 +1383,12 @@ export function SettingsClient({
                                 largeExpenseThreshold: notifPrefs.largeExpenseThreshold,
                               })
                             }
-                            className="w-24 text-right text-sm font-bold bg-white border border-border rounded-lg px-2.5 py-1 outline-none"
+                            className="w-24 text-right text-sm font-bold bg-card text-foreground border border-border rounded-lg px-2.5 py-1 outline-none"
                           />
                         </div>
                       )}
 
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
+                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-card">
                         <div className="min-w-0">
                           <p className="text-sm font-medium">Daily Log Reminder</p>
                           <p className="text-[11px] text-secondary leading-snug">
@@ -1363,8 +1401,8 @@ export function SettingsClient({
                             handleUpdateNotifPref({ dailyReminder: !notifPrefs.dailyReminder })
                           }
                           className={cn(
-                            'w-12 h-7 rounded-full transition-colors relative shrink-0',
-                            notifPrefs.dailyReminder ? 'bg-primary' : 'bg-gray-200'
+                            'w-12 h-7 rounded-full transition-colors relative shrink-0 cursor-pointer wall-focus',
+                            notifPrefs.dailyReminder ? 'bg-primary' : 'bg-border-strong'
                           )}
                         >
                           <span
@@ -1377,7 +1415,7 @@ export function SettingsClient({
                       </div>
 
                       {notifPrefs.dailyReminder && (
-                        <div className="px-4 py-3 flex items-center justify-between border-b border-border bg-gray-50/70">
+                        <div className="px-4 py-3 flex items-center justify-between bg-surface-raised">
                           <span className="text-xs font-bold text-secondary">Reminder Time</span>
                           <input
                             type="time"
@@ -1385,12 +1423,12 @@ export function SettingsClient({
                             onChange={(e) =>
                               handleUpdateNotifPref({ dailyReminderTime: e.target.value })
                             }
-                            className="text-sm font-bold bg-white border border-border rounded-lg px-2.5 py-1 outline-none"
+                            className="text-sm font-bold bg-card text-foreground border border-border rounded-lg px-2.5 py-1 outline-none"
                           />
                         </div>
                       )}
 
-                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-white">
+                      <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-card">
                         <div className="min-w-0">
                           <p className="text-sm font-medium">Weekly Spending Summary</p>
                           <p className="text-[11px] text-secondary leading-snug">
@@ -1403,8 +1441,8 @@ export function SettingsClient({
                             handleUpdateNotifPref({ weeklyReport: !notifPrefs.weeklyReport })
                           }
                           className={cn(
-                            'w-12 h-7 rounded-full transition-colors relative shrink-0',
-                            notifPrefs.weeklyReport ? 'bg-primary' : 'bg-gray-200'
+                            'w-12 h-7 rounded-full transition-colors relative shrink-0 cursor-pointer wall-focus',
+                            notifPrefs.weeklyReport ? 'bg-primary' : 'bg-border-strong'
                           )}
                         >
                           <span
@@ -1435,23 +1473,22 @@ export function SettingsClient({
                 {/* 3. CATEGORIES MANAGER SHEET */}
                 {activePanel === 'categories' && (
                   <div className="space-y-5">
-                    <form onSubmit={handleAddCategory} className="ios-card p-3.5 sm:p-4 bg-white space-y-3">
+                    <form onSubmit={handleAddCategory} className="wall-card p-4 bg-card space-y-3">
                       <p className="text-xs font-bold text-secondary uppercase tracking-wider">
                         Add Custom Category
                       </p>
 
-                      {/* Segmented Expense / Income Type Toggle (Full-width so it never clips on narrow screens) */}
-                      <div className="grid grid-cols-2 bg-background p-1 rounded-xl">
+                      <div className="grid grid-cols-2 bg-surface-raised p-1 rounded-xl border border-border">
                         {(['expense', 'income'] as const).map((t) => (
                           <button
                             key={t}
                             type="button"
                             onClick={() => setNewCatType(t)}
                             className={cn(
-                              'py-1.5 rounded-lg text-[11px] font-bold uppercase transition-all',
+                              'min-h-[38px] py-1.5 rounded-lg text-[11px] font-bold uppercase transition-all cursor-pointer wall-focus',
                               newCatType === t
-                                ? 'bg-white text-foreground shadow-xs'
-                                : 'text-secondary'
+                                ? 'bg-primary text-primary-foreground shadow-xs'
+                                : 'text-secondary hover:text-foreground'
                             )}
                           >
                             {t}
@@ -1459,17 +1496,15 @@ export function SettingsClient({
                         ))}
                       </div>
 
-                      {/* Category Name Input */}
                       <input
                         type="text"
                         required
                         value={newCatName}
                         onChange={(e) => setNewCatName(e.target.value)}
                         placeholder="e.g. Groceries, Gym, Bonus"
-                        className="w-full min-w-0 bg-background rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none"
+                        className="w-full min-w-0 bg-surface-raised border border-border rounded-xl px-3.5 py-2.5 text-sm font-medium text-foreground placeholder:text-secondary/50 outline-none"
                       />
 
-                      {/* Color Swatches + Responsive Submit Button */}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                         <div className="flex flex-wrap items-center gap-2">
                           {CATEGORY_COLORS.map((c) => (
@@ -1478,8 +1513,8 @@ export function SettingsClient({
                               type="button"
                               onClick={() => setNewCatColor(c)}
                               className={cn(
-                                'w-7 h-7 rounded-full flex items-center justify-center transition-transform shrink-0',
-                                newCatColor === c && 'ring-2 ring-offset-2 ring-primary scale-105'
+                                'w-8 h-8 rounded-full flex items-center justify-center transition-transform shrink-0 cursor-pointer wall-focus',
+                                newCatColor === c && 'ring-2 ring-offset-2 ring-offset-card ring-primary scale-105'
                               )}
                               style={{ backgroundColor: c }}
                             >
@@ -1490,7 +1525,7 @@ export function SettingsClient({
                         <button
                           type="submit"
                           disabled={savingCategory || !newCatName.trim()}
-                          className="w-full sm:w-auto bg-primary text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-transform disabled:opacity-40 shrink-0"
+                          className="w-full sm:w-auto h-11 px-4 rounded-xl wall-btn-primary wall-focus text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>{savingCategory ? 'Adding...' : 'Add Category'}</span>
@@ -1504,15 +1539,15 @@ export function SettingsClient({
                         Your Custom Categories ({customCategories.length})
                       </h4>
                       {customCategories.length === 0 ? (
-                        <div className="ios-card p-4 bg-white text-center text-xs text-secondary">
+                        <div className="wall-card p-4 bg-card text-center text-xs text-secondary">
                           No custom categories yet. Create one above!
                         </div>
                       ) : (
-                        <div className="ios-card overflow-hidden divide-y divide-border">
+                        <div className="wall-card overflow-hidden divide-y divide-border">
                           {customCategories.map((cat) => (
                             <div
                               key={cat.id}
-                              className="px-4 py-3 bg-white flex items-center justify-between"
+                              className="px-4 py-3 bg-card flex items-center justify-between"
                             >
                               <div className="flex items-center gap-3">
                                 <span
@@ -1524,8 +1559,8 @@ export function SettingsClient({
                                   className={cn(
                                     'text-[9px] font-black uppercase px-2 py-0.5 rounded-full',
                                     cat.type === 'income'
-                                      ? 'bg-success/10 text-success'
-                                      : 'bg-danger/10 text-danger'
+                                      ? 'bg-success-bg text-success'
+                                      : 'bg-danger-bg text-danger'
                                   )}
                                 >
                                   {cat.type}
@@ -1534,7 +1569,7 @@ export function SettingsClient({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteCategory(cat)}
-                                className="text-danger p-1.5 active:scale-90 transition-transform"
+                                className="text-danger p-2 active:scale-90 transition-transform cursor-pointer wall-focus rounded-lg"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -1549,25 +1584,25 @@ export function SettingsClient({
                       <h4 className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
                         System Default Categories ({systemCategories.length})
                       </h4>
-                      <div className="ios-card overflow-hidden divide-y divide-border">
+                      <div className="wall-card overflow-hidden divide-y divide-border">
                         {systemCategories.map((cat) => (
                           <div
                             key={cat.id}
-                            className="px-4 py-2.5 bg-white flex items-center justify-between"
+                            className="px-4 py-2.5 bg-card flex items-center justify-between"
                           >
                             <div className="flex items-center gap-3">
                               <span
                                 className="w-3 h-3 rounded-full"
                                 style={{ backgroundColor: cat.color || '#94A3B8' }}
                               />
-                              <span className="text-sm text-foreground/80">{cat.name}</span>
+                              <span className="text-sm text-foreground/85">{cat.name}</span>
                             </div>
                             <span
                               className={cn(
                                 'text-[9px] font-bold uppercase px-2 py-0.5 rounded-full',
                                 cat.type === 'income'
-                                  ? 'bg-success/10 text-success'
-                                  : 'bg-gray-100 text-secondary'
+                                  ? 'bg-success-bg text-success'
+                                  : 'bg-surface-raised text-secondary border border-border'
                               )}
                             >
                               {cat.type}
@@ -1582,8 +1617,8 @@ export function SettingsClient({
                 {/* 4. SECURITY SHEET */}
                 {activePanel === 'security' && (
                   <div className="space-y-5">
-                    <div className="ios-card p-4 bg-white flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-success/10 text-success flex items-center justify-center shrink-0">
+                    <div className="wall-card p-4 bg-card flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-success-bg text-success flex items-center justify-center shrink-0">
                         <Lock className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
@@ -1595,8 +1630,8 @@ export function SettingsClient({
                     </div>
 
                     <form onSubmit={handleUpdatePassword} className="space-y-4">
-                      <div className="ios-card overflow-hidden">
-                        <div className="px-4 py-3.5 flex items-center border-b border-border bg-white">
+                      <div className="wall-card overflow-hidden divide-y divide-border">
+                        <div className="px-4 py-3.5 flex items-center bg-card">
                           <KeyRound className="w-4 h-4 text-secondary mr-3 shrink-0" />
                           <input
                             type="password"
@@ -1605,10 +1640,10 @@ export function SettingsClient({
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
                             placeholder="New Password (min 6 characters)"
-                            className="text-sm w-full outline-none bg-transparent"
+                            className="text-sm w-full outline-none bg-transparent text-foreground"
                           />
                         </div>
-                        <div className="px-4 py-3.5 flex items-center bg-white">
+                        <div className="px-4 py-3.5 flex items-center bg-card">
                           <KeyRound className="w-4 h-4 text-secondary mr-3 shrink-0" />
                           <input
                             type="password"
@@ -1617,7 +1652,7 @@ export function SettingsClient({
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             placeholder="Confirm New Password"
-                            className="text-sm w-full outline-none bg-transparent"
+                            className="text-sm w-full outline-none bg-transparent text-foreground"
                           />
                         </div>
                       </div>
@@ -1625,7 +1660,7 @@ export function SettingsClient({
                       <button
                         type="submit"
                         disabled={savingPassword || !newPassword}
-                        className="w-full bg-primary text-white py-3.5 rounded-2xl font-bold shadow-lg shadow-primary/20 active:scale-95 transition-all disabled:opacity-40"
+                        className="w-full h-12 rounded-2xl wall-btn-primary wall-focus font-bold cursor-pointer"
                       >
                         {savingPassword ? 'Updating Password...' : 'Update Password'}
                       </button>
@@ -1636,7 +1671,7 @@ export function SettingsClient({
                         type="button"
                         disabled={signingOutAll}
                         onClick={handleSignOutAllDevices}
-                        className="w-full ios-card p-4 bg-white text-danger text-sm font-bold flex items-center justify-center gap-2 active:bg-danger/5 transition-colors"
+                        className="w-full wall-card p-4 bg-card hover:bg-danger-bg text-danger text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer wall-focus"
                       >
                         <LogOut className="w-4 h-4" />
                         <span>
@@ -1653,29 +1688,29 @@ export function SettingsClient({
                 {activePanel === 'data' && (
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
-                      <div className="ios-card p-4 bg-white text-center">
-                        <p className="text-2xl font-black text-primary">{accountCount}</p>
+                      <div className="wall-card p-4 bg-card text-center">
+                        <p className="text-2xl font-black text-primary-text tabular-nums">{accountCount}</p>
                         <p className="text-[10px] font-bold uppercase tracking-wider text-secondary mt-0.5">
                           Active Accounts
                         </p>
                       </div>
-                      <div className="ios-card p-4 bg-white text-center">
-                        <p className="text-2xl font-black text-foreground">{transactionCount}</p>
+                      <div className="wall-card p-4 bg-card text-center">
+                        <p className="text-2xl font-black text-foreground tabular-nums">{transactionCount}</p>
                         <p className="text-[10px] font-bold uppercase tracking-wider text-secondary mt-0.5">
                           Transactions
                         </p>
                       </div>
                     </div>
 
-                    <div className="ios-card overflow-hidden">
+                    <div className="wall-card overflow-hidden divide-y divide-border">
                       <button
                         type="button"
                         disabled={exportingCsv}
                         onClick={handleExportCsv}
-                        className="w-full px-4 py-4 bg-white flex items-center justify-between border-b border-border active:bg-gray-50 transition-colors"
+                        className="w-full px-4 py-4 bg-card hover:bg-surface-hover flex items-center justify-between transition-colors cursor-pointer wall-focus"
                       >
                         <div className="flex items-center gap-3">
-                          <Download className="w-5 h-5 text-primary" />
+                          <Download className="w-5 h-5 text-primary-text" />
                           <div className="text-left">
                             <p className="text-sm font-bold">Export Transactions to CSV</p>
                             <p className="text-[11px] text-secondary">
@@ -1683,7 +1718,7 @@ export function SettingsClient({
                             </p>
                           </div>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-border" />
+                        <ChevronRight className="w-4 h-4 text-secondary" />
                       </button>
 
                       <button
@@ -1692,7 +1727,7 @@ export function SettingsClient({
                           setActivePanel('none')
                           openImportTransactions()
                         }}
-                        className="w-full px-4 py-4 bg-white flex items-center justify-between active:bg-gray-50 transition-colors"
+                        className="w-full px-4 py-4 bg-card hover:bg-surface-hover flex items-center justify-between transition-colors cursor-pointer wall-focus"
                       >
                         <div className="flex items-center gap-3">
                           <Upload className="w-5 h-5 text-success" />
@@ -1703,20 +1738,20 @@ export function SettingsClient({
                             </p>
                           </div>
                         </div>
-                        <ChevronRight className="w-4 h-4 text-border" />
+                        <ChevronRight className="w-4 h-4 text-secondary" />
                       </button>
                     </div>
 
                     <div className="space-y-2 pt-2">
                       <h4 className="text-[10px] font-bold text-danger uppercase tracking-widest ml-1">
-                        Danger Zone (Keeps Auth & Profile)
+                        Danger Zone (Keeps Auth &amp; Profile)
                       </h4>
-                      <div className="ios-card overflow-hidden">
+                      <div className="wall-card overflow-hidden divide-y divide-border">
                         <button
                           type="button"
                           disabled={clearingData}
                           onClick={() => setConfirmClearTx(true)}
-                          className="w-full px-4 py-3.5 bg-white text-danger text-sm font-bold flex items-center justify-between border-b border-border active:bg-danger/5"
+                          className="w-full px-4 py-3.5 bg-card hover:bg-danger-bg text-danger text-sm font-bold flex items-center justify-between transition-colors cursor-pointer wall-focus"
                         >
                           <span>Clear All Transactions</span>
                           <Trash2 className="w-4 h-4" />
@@ -1725,9 +1760,9 @@ export function SettingsClient({
                           type="button"
                           disabled={clearingData}
                           onClick={() => setConfirmResetAll(true)}
-                          className="w-full px-4 py-3.5 bg-white text-danger text-sm font-bold flex items-center justify-between gap-3 text-left active:bg-danger/5"
+                          className="w-full px-4 py-3.5 bg-card hover:bg-danger-bg text-danger text-sm font-bold flex items-center justify-between gap-3 text-left transition-colors cursor-pointer wall-focus"
                         >
-                          <span className="leading-snug">Reset Accounts, Transactions & Custom Categories</span>
+                          <span className="leading-snug">Reset Accounts, Transactions &amp; Custom Categories</span>
                           <Trash2 className="w-4 h-4 shrink-0" />
                         </button>
                       </div>
@@ -1738,14 +1773,13 @@ export function SettingsClient({
                 {/* 6. HELP CENTER & iPHONE SHORTCUTS SHEET */}
                 {activePanel === 'help' && (
                   <div className="space-y-5">
-                    {/* Dedicated iPhone Shortcuts API Key Generator & Step-by-Step Guide */}
                     <ShortcutsGuideSection onToast={showToast} />
 
                     <div className="space-y-2">
                       <h4 className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
                         Frequently Asked Questions
                       </h4>
-                      <div className="ios-card overflow-hidden divide-y divide-border">
+                      <div className="wall-card overflow-hidden divide-y divide-border">
                         {[
                           {
                             q: 'How do I enable iOS Lock-Screen Push Notifications?',
@@ -1764,11 +1798,11 @@ export function SettingsClient({
                             a: 'A PostgreSQL trigger automatically deducts the source amount from your origin account and credits the converted transfer amount to your destination account.',
                           },
                         ].map((faq, idx) => (
-                          <div key={idx} className="bg-white">
+                          <div key={idx} className="bg-card">
                             <button
                               type="button"
                               onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                              className="w-full px-4 py-3.5 flex items-center justify-between text-left"
+                              className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-surface-hover/50 transition-colors cursor-pointer wall-focus"
                             >
                               <span className="text-sm font-bold pr-3">{faq.q}</span>
                               <ChevronRight
@@ -1790,7 +1824,7 @@ export function SettingsClient({
 
                     <a
                       href="mailto:support@wall-tracker.local?subject=Wall%20Support%20Request"
-                      className="w-full ios-card p-4 bg-white flex items-center justify-center gap-2 text-primary font-bold text-sm active:bg-gray-50"
+                      className="w-full wall-card p-4 bg-card hover:bg-surface-hover flex items-center justify-center gap-2 text-primary-text font-bold text-sm transition-colors wall-focus"
                     >
                       <Mail className="w-4 h-4" />
                       <span>Contact Support</span>

@@ -1,40 +1,125 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
+import { format, isToday, isYesterday, parseISO } from 'date-fns'
 import { cn, formatCurrency } from '@/lib/utils'
-import { ArrowUpRight, ArrowDownLeft, ArrowLeftRight, Trash2, Edit3 } from 'lucide-react'
+import {
+  ArrowUpRight,
+  ArrowDownRight,
+  ArrowLeftRight,
+  Trash2,
+  Edit3,
+  MoreHorizontal,
+} from 'lucide-react'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { SwipeableRow } from '@/components/shared/SwipeableRow'
 import { useTransactionSheet } from '@/components/transactions/TransactionSheetProvider'
 
-interface TransactionItemProps {
-  tx: {
-    id: string
-    amount: number
-    type: string
-    date: string
-    note?: string
-    account_id: string
-    category_id?: string | null
-    transfer_to_account_id?: string | null
-    transfer_amount?: number | null
-    exchange_rate?: number | null
-    account: { name: string; currency: string }
-    to_account?: { name: string; currency: string }
-    category?: { name: string; color: string }
-  }
-  isLast: boolean
+export interface TransactionItemData {
+  id: string
+  amount: number
+  type: string
+  date: string
+  note?: string
+  account_id: string
+  category_id?: string | null
+  transfer_to_account_id?: string | null
+  transfer_amount?: number | null
+  exchange_rate?: number | null
+  account: { name: string; currency: string }
+  to_account?: { name: string; currency: string }
+  category?: { name: string; color: string }
 }
 
-export function TransactionItem({ tx, isLast }: TransactionItemProps) {
+interface TransactionItemProps {
+  tx: TransactionItemData
+  isLast: boolean
+  showDate?: boolean
+}
+
+function formatCompactDate(dateStr: string): string {
+  try {
+    const parsed = parseISO(dateStr)
+    if (isToday(parsed)) return 'Today'
+    if (isYesterday(parsed)) return 'Yesterday'
+    return format(parsed, 'd MMM')
+  } catch {
+    return dateStr
+  }
+}
+
+export function TransactionItem({ tx, isLast, showDate = false }: TransactionItemProps) {
   const router = useRouter()
   const supabase = createClient()
   const { openEditTransaction } = useTransactionSheet()
   const [isDeleting, setIsDeleting] = useState(false)
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
+  const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!menuPos) return
+    const handleOutside = (e: PointerEvent) => {
+      const target = e.target as Node
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        btnRef.current &&
+        !btnRef.current.contains(target)
+      ) {
+        setMenuPos(null)
+      }
+    }
+    const handleClose = () => setMenuPos(null)
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuPos(null)
+    }
+    document.addEventListener('pointerdown', handleOutside, true)
+    document.addEventListener('keydown', handleKey)
+    window.addEventListener('scroll', handleClose, true)
+    window.addEventListener('resize', handleClose)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true)
+      document.removeEventListener('keydown', handleKey)
+      window.removeEventListener('scroll', handleClose, true)
+      window.removeEventListener('resize', handleClose)
+    }
+  }, [menuPos])
+
+  const toggleMenu = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (menuPos) {
+      setMenuPos(null)
+      return
+    }
+    const rect = btnRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const spaceBelow = window.innerHeight - rect.bottom
+    const top = spaceBelow < 120 ? Math.max(8, rect.top - 96) : rect.bottom + 4
+    const right = Math.max(12, window.innerWidth - rect.right)
+    setMenuPos({ top, right })
+  }
+
+  const handleOpenEdit = () => {
+    setMenuPos(null)
+    openEditTransaction({
+      id: tx.id,
+      amount: tx.amount,
+      type: tx.type,
+      date: tx.date,
+      note: tx.note,
+      account_id: tx.account_id,
+      category_id: tx.category_id,
+      transfer_to_account_id: tx.transfer_to_account_id,
+      transfer_amount: tx.transfer_amount,
+      exchange_rate: tx.exchange_rate,
+    })
+  }
 
   const performDelete = async () => {
     setIsDeleting(true)
@@ -48,30 +133,42 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
     }
   }
 
+  const hasNote = Boolean(tx.note && tx.note.trim())
+  const primaryTitle =
+    tx.type === 'transfer'
+      ? `Transfer to ${tx.to_account?.name || 'Wallet'}`
+      : hasNote
+      ? tx.note!.trim()
+      : tx.category?.name || 'Transaction'
+
+  // Meta format: "Account · Category · Date" (currency already shown in amount)
+  const metaParts: string[] = []
+  if (tx.account?.name) metaParts.push(tx.account.name)
+  if (tx.type !== 'transfer' && hasNote && tx.category?.name) {
+    metaParts.push(tx.category.name)
+  } else if (tx.type === 'transfer' && hasNote) {
+    metaParts.push(tx.note!.trim())
+  }
+  if (showDate && tx.date) {
+    metaParts.push(formatCompactDate(tx.date))
+  }
+
+  // Strictly preserve DB-configurable category color
+  const catColor = tx.category?.color || '#3B82F6'
+
   return (
     <>
       <SwipeableRow
+        onRowClick={handleOpenEdit}
         contentClassName={cn(
-          'p-3 flex items-center justify-between gap-2 shadow-sm',
-          !isLast && 'border-b border-border/50'
+          'px-3.5 py-3 min-h-[64px] flex items-center justify-between gap-2.5',
+          !isLast && 'border-b border-border'
         )}
         leftAction={{
           icon: <Edit3 className="w-5 h-5" />,
           label: 'Edit',
-          onClick: () =>
-            openEditTransaction({
-              id: tx.id,
-              amount: tx.amount,
-              type: tx.type,
-              date: tx.date,
-              note: tx.note,
-              account_id: tx.account_id,
-              category_id: tx.category_id,
-              transfer_to_account_id: tx.transfer_to_account_id,
-              transfer_amount: tx.transfer_amount,
-              exchange_rate: tx.exchange_rate,
-            }),
-          bgClassName: 'bg-blue-500',
+          onClick: handleOpenEdit,
+          bgClassName: 'bg-primary',
         }}
         rightAction={{
           icon: <Trash2 className="w-5 h-5" />,
@@ -81,37 +178,61 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
           bgClassName: 'bg-danger',
         }}
       >
-        <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           <div
-            className="w-9 h-9 rounded-full flex items-center justify-center text-lg shadow-sm shrink-0"
-            style={{
-              backgroundColor: tx.type === 'transfer' ? '#F2F2F7' : `${tx.category?.color}15`,
-              color: tx.type === 'transfer' ? '#000000' : tx.category?.color,
-            }}
+            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
+            style={
+              tx.type === 'transfer'
+                ? {
+                    backgroundColor: 'var(--surface-raised)',
+                    color: 'var(--foreground)',
+                    borderColor: 'var(--border)',
+                  }
+                : tx.category?.color
+                ? {
+                    backgroundColor: `${catColor}1A`,
+                    color: catColor,
+                    borderColor: `${catColor}35`,
+                  }
+                : tx.type === 'income'
+                ? {
+                    backgroundColor: 'var(--success-bg)',
+                    color: 'var(--success)',
+                    borderColor: 'var(--success-border)',
+                  }
+                : {
+                    backgroundColor: 'var(--danger-bg)',
+                    color: 'var(--danger)',
+                    borderColor: 'var(--danger-border)',
+                  }
+            }
           >
             {tx.type === 'income' ? (
-              <ArrowDownLeft className="w-4 h-4" />
+              <ArrowUpRight className="w-4 h-4" strokeWidth={2.3} />
             ) : tx.type === 'expense' ? (
-              <ArrowUpRight className="w-4 h-4" />
+              <ArrowDownRight className="w-4 h-4" strokeWidth={2.3} />
             ) : (
-              <ArrowLeftRight className="w-4 h-4" />
+              <ArrowLeftRight className="w-4 h-4" strokeWidth={2.3} />
             )}
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-bold truncate">
-              {tx.type === 'transfer' ? `Transfer to ${tx.to_account?.name}` : tx.category?.name}
+
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] sm:text-[15px] leading-[19px] font-semibold text-foreground line-clamp-2 break-words">
+              {primaryTitle}
             </p>
-            <p className="text-[10px] text-secondary font-medium uppercase tracking-tighter truncate">
-              {tx.account?.name} {tx.note && `• ${tx.note}`}
-            </p>
+            {metaParts.length > 0 && (
+              <p className="text-[12px] leading-[16px] text-secondary truncate mt-0.5">
+                {metaParts.join(' · ')}
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <div className="text-right">
             <p
               className={cn(
-                'text-sm font-bold',
+                'text-[14px] sm:text-[15px] leading-[20px] font-bold tabular-nums whitespace-nowrap',
                 tx.type === 'income'
                   ? 'text-success'
                   : tx.type === 'expense'
@@ -119,19 +240,65 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
                   : 'text-foreground'
               )}
             >
-              {tx.type === 'expense' ? '-' : tx.type === 'income' ? '+' : ''}
+              {tx.type === 'expense' ? '− ' : tx.type === 'income' ? '+ ' : ''}
               {formatCurrency(tx.amount, tx.account?.currency)}
             </p>
             {tx.type === 'transfer' && tx.transfer_amount && tx.to_account && (
-              <p className="text-[9px] text-secondary font-bold">
-                {formatCurrency(tx.transfer_amount, tx.to_account.currency)}
+              <p className="text-[12px] leading-[16px] text-secondary tabular-nums whitespace-nowrap">
+                → {formatCurrency(tx.transfer_amount, tx.to_account.currency)}
               </p>
             )}
           </div>
+
+          <button
+            ref={btnRef}
+            type="button"
+            aria-label="Transaction options"
+            aria-expanded={Boolean(menuPos)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={toggleMenu}
+            className="w-9 h-10 -mr-1.5 rounded-xl flex items-center justify-center text-secondary hover:text-foreground hover:bg-surface-hover active:scale-95 transition-colors cursor-pointer wall-focus"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
         </div>
       </SwipeableRow>
 
-      {/* Confirmation Dialog */}
+      {menuPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            style={{ top: menuPos.top, right: menuPos.right }}
+            className="fixed z-120 w-36 rounded-2xl bg-card border border-border-strong shadow-2xl overflow-hidden py-1"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleOpenEdit}
+              className="w-full min-h-[44px] px-3.5 flex items-center gap-2.5 text-[13px] font-semibold text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
+            >
+              <Edit3 className="w-4 h-4 text-primary-text" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={isDeleting}
+              onClick={() => {
+                setMenuPos(null)
+                setIsConfirmOpen(true)
+              }}
+              className="w-full min-h-[44px] px-3.5 flex items-center gap-2.5 text-[13px] font-semibold text-danger hover:bg-danger-bg transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Delete</span>
+            </button>
+          </div>,
+          document.body
+        )}
+
       <ConfirmDialog
         isOpen={isConfirmOpen}
         onClose={() => setIsConfirmOpen(false)}
@@ -143,7 +310,6 @@ export function TransactionItem({ tx, isLast }: TransactionItemProps) {
         variant="danger"
       />
 
-      {/* Error Dialog */}
       <ConfirmDialog
         isOpen={!!errorMsg}
         onClose={() => setErrorMsg(null)}

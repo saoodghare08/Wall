@@ -1,13 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Plus } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
 import { AccountItem } from '@/components/accounts/AccountItem'
 import { AddAccountForm } from '@/components/accounts/AddAccountForm'
 import { EditAccountForm } from '@/components/accounts/EditAccountForm'
 import { DraggableBottomSheet } from '@/components/shared/DraggableBottomSheet'
 import { useTransactionSheet } from '@/components/transactions/TransactionSheetProvider'
+import { FALLBACK_RATES_PER_AED, convertAmount } from '@/lib/currency-rates'
 
 export interface Account {
   id: string
@@ -51,6 +52,18 @@ export function AccountsClient({
     }
   }, [initialOpenAdd, initialEditId, accounts, router])
 
+  const positiveAedTotal = useMemo(() => {
+    return accounts.reduce((sum, acc) => {
+      const inAed = convertAmount(
+        Number(acc.balance) || 0,
+        acc.currency || 'AED',
+        'AED',
+        FALLBACK_RATES_PER_AED
+      )
+      return inAed > 0 ? sum + inAed : sum
+    }, 0)
+  }, [accounts])
+
   const closeSheet = () => {
     setIsAddOpen(false)
     setEditingAccount(null)
@@ -59,29 +72,18 @@ export function AccountsClient({
   const isSheetOpen = isAddOpen || editingAccount !== null
 
   return (
-    <div className="pb-20">
-      <div className="pt-6 sm:pt-8 px-4 sm:px-6 pb-6 flex items-center justify-between">
-        <h1 className="text-2xl sm:text-3xl font-bold">Accounts</h1>
+    <div className="max-w-4xl mx-auto px-4 lg:px-8 pt-5 pb-6">
+      <div className="pb-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[20px] leading-[26px] font-bold text-foreground">Wallets</h1>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={openImportTransactions}
-            aria-label="Bulk Import Transactions"
-            className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-border shadow-sm active:scale-90 transition-transform cursor-pointer"
+            aria-label="Bulk Import CSV"
+            title="Bulk Import CSV"
+            className="w-11 h-11 rounded-xl wall-btn-surface wall-focus flex items-center justify-center cursor-pointer"
           >
-            <svg
-              className="w-5 h-5 text-secondary"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-              />
-            </svg>
+            <Upload className="w-4 h-4 text-secondary" />
           </button>
           <button
             type="button"
@@ -89,58 +91,75 @@ export function AccountsClient({
               setEditingAccount(null)
               setIsAddOpen(true)
             }}
-            aria-label="Add Account"
-            className="w-10 h-10 bg-white rounded-full flex items-center justify-center border border-border shadow-sm active:scale-90 transition-transform cursor-pointer"
+            className="h-11 px-4 rounded-xl wall-btn-primary wall-focus inline-flex items-center gap-1.5 text-[14px] font-semibold cursor-pointer"
           >
-            <Plus className="w-6 h-6 text-primary" />
+            <Plus className="w-4 h-4" strokeWidth={2.4} />
+            <span>Add Wallet</span>
           </button>
         </div>
       </div>
 
-      <div className="px-4 sm:px-6 space-y-3">
-        {accounts.map((account) => (
-          <AccountItem
-            key={account.id}
-            account={account}
-            onEdit={(acc) => {
-              setIsAddOpen(false)
-              setEditingAccount(acc)
-            }}
-          />
-        ))}
+      <div className="flex flex-col gap-3">
+        {accounts.map((account) => {
+          const inAed = convertAmount(
+            Number(account.balance) || 0,
+            account.currency || 'AED',
+            'AED',
+            FALLBACK_RATES_PER_AED
+          )
+          const sharePct =
+            positiveAedTotal > 0 && inAed > 0
+              ? Math.round((inAed / positiveAedTotal) * 100)
+              : undefined
+
+          return (
+            <AccountItem
+              key={account.id}
+              account={account}
+              sharePct={sharePct}
+              approxAed={account.currency !== 'AED' ? inAed : undefined}
+              onEdit={(acc) => {
+                setIsAddOpen(false)
+                setEditingAccount(acc)
+              }}
+            />
+          )
+        })}
 
         {accounts.length === 0 && (
-          <div className="ios-card p-10 sm:p-12 text-center border-2 border-dashed border-border bg-transparent">
-            <p className="text-secondary font-medium">No accounts found.</p>
+          <div className="wall-card p-8 text-center border-2 border-dashed border-border-strong">
+            <p className="text-[16px] font-bold text-foreground">No wallets found</p>
+            <p className="text-[12px] text-secondary mt-1.5">
+              Add DIB, Ajman Bank, E&amp; Money, SBI, or Cash wallets to begin tracking.
+            </p>
             <button
               type="button"
               onClick={() => {
                 setEditingAccount(null)
                 setIsAddOpen(true)
               }}
-              className="mt-4 inline-block text-primary font-bold active:scale-95 transition-transform"
+              className="mt-4 h-11 px-5 rounded-xl wall-btn-primary wall-focus text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              Add your first account
+              <Plus className="w-4 h-4" />
+              <span>Add your first wallet</span>
             </button>
           </div>
         )}
       </div>
 
-      <div className="mt-10 px-4 sm:px-6">
-        <div className="ios-card p-6 bg-linear-to-br from-primary to-blue-600 text-white">
-          <h4 className="font-bold mb-1">Multi-Currency Ready</h4>
-          <p className="text-xs text-white/80 leading-relaxed">
-            Your balances are automatically tracked in AED, INR, and other currencies using live
-            exchange rates.
+      <div className="mt-6">
+        <div className="wall-card p-4 bg-surface-raised border border-border">
+          <h4 className="text-[14px] font-bold text-foreground mb-1">Multi-Currency Ready</h4>
+          <p className="text-[12px] text-secondary">
+            Your balances are automatically tracked across AED, INR, and USD using live or custom exchange rates.
           </p>
         </div>
       </div>
 
-      {/* Shared Draggable iOS Slide-Up Sheet for Add & Edit Account */}
       <DraggableBottomSheet
         isOpen={isSheetOpen}
         onClose={closeSheet}
-        title={editingAccount ? 'Edit Account' : 'Add Account'}
+        title={editingAccount ? 'Edit Wallet' : 'Add Wallet'}
         subtitle={
           editingAccount
             ? `Modify "${editingAccount.name}" details`

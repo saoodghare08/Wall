@@ -243,7 +243,7 @@ export function ShortcutsGuideSection({
             <button
               type="button"
               onClick={() => copyText('sql', SHORTCUTS_MIGRATION_SQL, 'Setup SQL')}
-              className="flex-1 bg-white text-foreground text-xs font-bold py-2 px-3 rounded-xl border border-border/70 flex items-center justify-center gap-1.5 active:scale-95 transition-transform cursor-pointer"
+              className="flex-1 bg-card text-foreground text-xs font-bold py-2.5 px-3 rounded-xl border border-border-strong flex items-center justify-center gap-1.5 active:scale-95 transition-transform cursor-pointer wall-focus"
             >
               {copiedId === 'sql' ? (
                 <Check className="w-3.5 h-3.5 text-success" />
@@ -265,7 +265,7 @@ export function ShortcutsGuideSection({
       )}
 
       {/* Endpoint & API Key Card */}
-      <div className="ios-card p-4 bg-white space-y-3.5">
+      <div className="wall-card p-4 bg-card space-y-3.5">
         {/* Endpoint URL */}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
@@ -310,7 +310,7 @@ export function ShortcutsGuideSection({
                 <span>{copiedId === 'freshKey' ? 'Copied!' : 'Copy Key'}</span>
               </button>
             </div>
-            <p className="text-[11px] font-mono break-all bg-white/80 rounded-lg p-2 text-foreground select-all">
+            <p className="text-[11px] font-mono break-all bg-card rounded-lg p-2 text-foreground select-all border border-border">
               {freshApiKey}
             </p>
           </div>
@@ -373,7 +373,7 @@ export function ShortcutsGuideSection({
       </div>
 
       {/* Step-by-Step iPhone Setup Guide (Quick Add vs Apple Pay Automation) */}
-      <div className="ios-card p-4 bg-white space-y-4">
+      <div className="wall-card p-4 bg-card space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-widest text-secondary">
             How to Add iPhone Shortcut
@@ -381,31 +381,31 @@ export function ShortcutsGuideSection({
         </div>
 
         {/* Mode Switcher */}
-        <div className="grid grid-cols-2 bg-background p-1 rounded-xl">
+        <div className="grid grid-cols-2 bg-surface-raised p-1 rounded-xl border border-border">
           <button
             type="button"
             onClick={() => setGuideTab('quick')}
             className={cn(
-              'py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+              'min-h-[40px] py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer wall-focus',
               guideTab === 'quick'
-                ? 'bg-white text-foreground shadow-2xs'
-                : 'text-secondary'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-secondary hover:text-foreground'
             )}
           >
-            <Smartphone className="w-3.5 h-3.5 text-primary shrink-0" />
+            <Smartphone className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Quick-Add Button</span>
           </button>
           <button
             type="button"
             onClick={() => setGuideTab('apple_pay')}
             className={cn(
-              'py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer',
+              'min-h-[40px] py-2 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer wall-focus',
               guideTab === 'apple_pay'
-                ? 'bg-white text-foreground shadow-2xs'
-                : 'text-secondary'
+                ? 'bg-primary text-primary-foreground shadow-xs'
+                : 'text-secondary hover:text-foreground'
             )}
           >
-            <CreditCard className="w-3.5 h-3.5 text-primary shrink-0" />
+            <CreditCard className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">Apple Pay Auto</span>
           </button>
         </div>

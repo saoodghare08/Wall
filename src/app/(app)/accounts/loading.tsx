@@ -1,25 +1,25 @@
 export default function AccountsLoading() {
   return (
-    <div className="pb-20 animate-pulse">
-      <div className="pt-6 sm:pt-8 px-4 sm:px-6 pb-6 flex items-center justify-between">
-        <div className="h-8 w-36 bg-gray-300/80 rounded-lg" />
+    <div aria-busy="true" aria-label="Loading wallets" className="max-w-4xl mx-auto px-4 lg:px-8 pt-5 pb-6">
+      <div className="pb-5 flex items-center justify-between gap-3">
+        <div className="h-6 w-24 rounded-lg wall-shimmer" />
         <div className="flex items-center gap-2">
-          <div className="w-10 h-10 bg-white rounded-full border border-border/50" />
-          <div className="w-10 h-10 bg-white rounded-full border border-border/50" />
+          <div className="w-11 h-11 rounded-xl wall-shimmer" />
+          <div className="h-11 w-32 rounded-xl wall-shimmer" />
         </div>
       </div>
 
-      <div className="px-4 sm:px-6 space-y-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="p-4 bg-white rounded-2xl shadow-xs flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-11 h-11 rounded-xl bg-gray-200" />
-              <div className="space-y-2">
-                <div className="h-3.5 w-28 bg-gray-200 rounded" />
-                <div className="h-2.5 w-16 bg-gray-100 rounded" />
+      <div className="flex flex-col gap-3">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="px-4 py-3.5 min-h-[68px] wall-card rounded-2xl flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl wall-shimmer shrink-0" />
+              <div className="space-y-1.5">
+                <div className="h-4 w-28 rounded wall-shimmer" />
+                <div className="h-3 w-20 rounded wall-shimmer" />
               </div>
             </div>
-            <div className="h-4 w-20 bg-gray-200 rounded" />
+            <div className="h-5 w-24 rounded wall-shimmer" />
           </div>
         ))}
       </div>

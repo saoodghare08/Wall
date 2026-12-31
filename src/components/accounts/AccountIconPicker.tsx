@@ -25,7 +25,6 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
     setUploadError(null)
 
     try {
-      // Convert directly in browser to ~10KB 128x128 transparent WebP (zero server/filesystem needed)
       const dataUrl = await fileToCompactWebpDataUrl(file, {
         maxDimension: 128,
         cropSquare: false,
@@ -45,16 +44,16 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
   const customImage = isCustomImageIcon(value)
 
   return (
-    <div className="px-4 py-4 bg-white border-b border-border space-y-3">
+    <div className="p-4 bg-card space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-bold text-secondary uppercase tracking-widest">Account Icon</p>
+        <p className="t-meta font-semibold text-secondary">Account Icon</p>
         <button
           type="button"
           disabled={uploading}
           onClick={() => fileRef.current?.click()}
-          className="text-[11px] font-bold text-primary flex items-center gap-1 active:opacity-70 disabled:opacity-40 cursor-pointer"
+          className="min-h-[44px] px-3 rounded-xl wall-focus t-meta font-semibold text-primary-text hover:bg-primary-soft flex items-center gap-2 disabled:opacity-40 cursor-pointer transition-colors"
         >
-          <ImagePlus className="w-3.5 h-3.5" />
+          <ImagePlus className="w-4 h-4" />
           <span>{uploading ? 'Optimizing...' : 'Upload Logo'}</span>
         </button>
       </div>
@@ -67,31 +66,29 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
         className="hidden"
       />
 
-      {/* Active Uploaded Custom Bank Logo Preview */}
       {customImage && (
-        <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-primary/5 border border-primary/30">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-white border border-border/50 flex items-center justify-center overflow-hidden shrink-0">
+        <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-primary-soft border border-border-strong">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-surface-raised border border-border flex items-center justify-center overflow-hidden shrink-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={value} alt="Custom bank logo" className="w-full h-full object-contain p-1" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-foreground truncate">Custom Bank Logo</p>
-              <p className="text-[10px] text-secondary truncate">Compact WebP ready</p>
+              <p className="t-meta font-semibold text-foreground truncate">Custom Bank Logo</p>
+              <p className="t-meta text-secondary truncate">Compact WebP ready</p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => onChange('Landmark')}
-            className="w-7 h-7 rounded-full bg-white text-secondary flex items-center justify-center border border-border/60 shrink-0 active:scale-90 transition-transform"
+            className="w-11 h-11 rounded-xl wall-btn-surface wall-focus flex items-center justify-center shrink-0 cursor-pointer"
             aria-label="Remove custom logo"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Preset Vector Icons Grid */}
       <div className="grid grid-cols-6 gap-2">
         {ACCOUNT_ICON_OPTIONS.map((opt) => {
           const Icon = opt.icon
@@ -102,21 +99,22 @@ export function AccountIconPicker({ value, color, onChange }: AccountIconPickerP
               type="button"
               onClick={() => onChange(opt.id)}
               title={opt.label}
+              aria-label={opt.label}
               className={cn(
-                'aspect-square rounded-xl border flex items-center justify-center transition-all active:scale-90',
+                'min-h-[44px] aspect-square rounded-2xl border flex items-center justify-center transition-all active:scale-90 wall-focus cursor-pointer',
                 isSelected
-                  ? 'border-primary ring-2 ring-primary/20'
-                  : 'border-border/60 bg-background/50 text-secondary'
+                  ? 'border-primary ring-2 ring-primary/25'
+                  : 'border-border bg-surface-raised text-secondary hover:bg-surface-hover'
               )}
-              style={isSelected ? { backgroundColor: `${color}15`, color } : undefined}
+              style={isSelected ? { backgroundColor: `${color}18`, color } : undefined}
             >
-              <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+              <Icon className="w-5 h-5" />
             </button>
           )
         })}
       </div>
 
-      {uploadError && <p className="text-[11px] font-bold text-danger">{uploadError}</p>}
+      {uploadError && <p className="t-meta font-semibold text-danger">{uploadError}</p>}
     </div>
   )
 }

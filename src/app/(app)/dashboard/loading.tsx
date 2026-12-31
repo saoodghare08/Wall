@@ -1,58 +1,95 @@
 export default function DashboardLoading() {
   return (
-    <div className="flex flex-col min-h-screen animate-pulse">
+    <div
+      aria-busy="true"
+      aria-label="Loading dashboard"
+      className="max-w-[1200px] mx-auto px-4 lg:px-8 pt-5"
+    >
       {/* Header Skeleton */}
-      <div className="pt-6 px-4 pb-3">
-        <div className="flex items-center justify-between mb-4">
-          <div className="space-y-2">
-            <div className="h-3.5 w-24 bg-gray-200 rounded-md" />
-            <div className="h-7 w-36 bg-gray-300/80 rounded-lg" />
-          </div>
-          <div className="w-11 h-11 bg-white rounded-full border border-border/50" />
-        </div>
+      <div className="pb-4 space-y-1.5">
+        <div className="h-3.5 w-28 rounded wall-shimmer" />
+        <div className="h-6 w-36 rounded-lg wall-shimmer" />
       </div>
 
-      {/* Balance Card Skeleton */}
-      <div className="px-4 space-y-3">
-        <div className="ios-card p-5 bg-primary/20 h-24" />
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          <div className="ios-card p-3 bg-white h-14" />
-          <div className="ios-card p-3 bg-white h-14" />
-        </div>
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 flex flex-col gap-5">
+          {/* Hero Balance Card Skeleton (Matches p-5 compact BalanceCard height) */}
+          <div className="wall-hero-card p-5 flex flex-col gap-4">
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-28 rounded wall-shimmer" />
+              <div className="h-8 w-44 rounded-lg wall-shimmer" />
+              <div className="h-3.5 w-36 rounded wall-shimmer" />
+            </div>
 
-      {/* Account Carousel Skeleton */}
-      <div className="mt-5 px-4">
-        <div className="flex items-center justify-between mb-2">
-          <div className="h-3.5 w-20 bg-gray-200 rounded" />
-          <div className="h-3 w-12 bg-gray-200 rounded" />
-        </div>
-        <div className="flex space-x-2 overflow-hidden">
-          <div className="shrink-0 w-[150px] h-[72px] ios-card bg-white" />
-          <div className="shrink-0 w-[150px] h-[72px] ios-card bg-white" />
-          <div className="shrink-0 w-[150px] h-[72px] ios-card bg-white" />
-        </div>
-      </div>
+            <div className="h-px w-full bg-border" />
 
-      {/* Recent Transactions Skeleton */}
-      <div className="px-4 mt-5">
-        <div className="flex items-center justify-between mb-2">
-          <div className="h-5 w-40 bg-gray-300/80 rounded-md" />
-          <div className="h-4 w-14 bg-gray-200 rounded" />
-        </div>
-        <div className="ios-card bg-white divide-y divide-border/40 overflow-hidden">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="p-3.5 flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <div className="w-9 h-9 rounded-full bg-gray-200" />
-                <div className="space-y-1.5">
-                  <div className="h-3.5 w-28 bg-gray-200 rounded" />
-                  <div className="h-2.5 w-20 bg-gray-100 rounded" />
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <div className="w-11 h-11 rounded-xl wall-shimmer shrink-0" />
+                <div className="flex-1 h-11 rounded-xl wall-shimmer" />
+                <div className="w-11 h-11 rounded-xl wall-shimmer shrink-0" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-2xl p-3.5 bg-surface-raised border border-border space-y-2">
+                  <div className="h-5 w-20 rounded wall-shimmer" />
+                  <div className="h-5 w-28 rounded wall-shimmer" />
+                </div>
+                <div className="rounded-2xl p-3.5 bg-surface-raised border border-border space-y-2">
+                  <div className="h-5 w-20 rounded wall-shimmer" />
+                  <div className="h-5 w-28 rounded wall-shimmer" />
                 </div>
               </div>
-              <div className="h-4 w-16 bg-gray-200 rounded" />
             </div>
-          ))}
+          </div>
+
+          {/* Wallets Skeleton (Matches compact AccountCarousel card height) */}
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between min-h-[44px]">
+              <div className="h-5 w-20 rounded wall-shimmer" />
+              <div className="h-4 w-20 rounded wall-shimmer" />
+            </div>
+            <div className="flex sm:grid sm:grid-cols-2 xl:grid-cols-3 gap-3 overflow-hidden">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="shrink-0 min-w-[164px] sm:min-w-0 wall-card rounded-2xl p-3.5 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="w-9 h-9 rounded-xl wall-shimmer" />
+                    <div className="h-5 w-10 rounded-md wall-shimmer" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="h-3.5 w-16 rounded wall-shimmer" />
+                    <div className="h-5 w-28 rounded wall-shimmer" />
+                    <div className="h-3.5 w-20 rounded wall-shimmer" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Recent Activity Skeleton */}
+        <div className="lg:col-span-5 flex flex-col gap-2">
+          <div className="flex items-center justify-between min-h-[44px]">
+            <div className="h-5 w-32 rounded wall-shimmer" />
+            <div className="h-4 w-16 rounded wall-shimmer" />
+          </div>
+          <div className="wall-card rounded-2xl overflow-hidden divide-y divide-border">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="px-3.5 py-3 min-h-[64px] flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl wall-shimmer shrink-0" />
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-32 rounded wall-shimmer" />
+                    <div className="h-3 w-24 rounded wall-shimmer" />
+                  </div>
+                </div>
+                <div className="h-4 w-20 rounded wall-shimmer" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

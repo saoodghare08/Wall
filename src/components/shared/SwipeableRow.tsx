@@ -27,6 +27,7 @@ interface SwipeableRowProps {
     disabled?: boolean
     bgClassName?: string
   }
+  onRowClick?: () => void
   containerClassName?: string
   contentClassName?: string
 }
@@ -35,6 +36,7 @@ export function SwipeableRow({
   children,
   leftAction,
   rightAction,
+  onRowClick,
   containerClassName,
   contentClassName,
 }: SwipeableRowProps) {
@@ -46,7 +48,6 @@ export function SwipeableRow({
 
   const x = useMotionValue(0)
 
-  // Smoothly derive background visibility directly from actual x position (zero React re-renders during drag)
   const leftBgOpacity = useTransform(x, [0, 8, ACTION_WIDTH], [0, 1, 1])
   const rightBgOpacity = useTransform(x, [-ACTION_WIDTH, -8, 0], [1, 1, 0])
   const leftIconScale = useTransform(x, [0, ACTION_WIDTH], [0.8, 1])
@@ -59,7 +60,6 @@ export function SwipeableRow({
     animate(x, targetX, SNAP_SPRING)
   }
 
-  // Close open swipe row when tapping anywhere outside of it
   useEffect(() => {
     if (openSide === 'none') return
 
@@ -75,10 +75,6 @@ export function SwipeableRow({
     }
   }, [openSide])
 
-  // Stage-aware constraints:
-  // - From closed ('none'): allow swiping either left (-80) or right (+80)
-  // - From right-open ('right', x = +80): swiping left stops cleanly at center (0), never overshooting to -80
-  // - From left-open ('left', x = -80): swiping right stops cleanly at center (0), never overshooting to +80
   const dragConstraints =
     openSide === 'right'
       ? { left: 0, right: ACTION_WIDTH }
@@ -101,7 +97,6 @@ export function SwipeableRow({
     const startSide = dragStartSideRef.current
 
     if (startSide === 'right') {
-      // Currently showing Edit (+80): any meaningful left pull or flick closes back to center (0)
       if (currentX < ACTION_WIDTH * 0.65 || vx < -180) {
         snapTo('none')
       } else {
@@ -111,7 +106,6 @@ export function SwipeableRow({
     }
 
     if (startSide === 'left') {
-      // Currently showing Delete (-80): any meaningful right pull or flick closes back to center (0)
       if (currentX > -ACTION_WIDTH * 0.65 || vx > 180) {
         snapTo('none')
       } else {
@@ -120,7 +114,6 @@ export function SwipeableRow({
       return
     }
 
-    // Started from center ('none'): open at most one side
     if (currentX > ACTION_WIDTH * 0.45 || (currentX > 15 && vx > 320)) {
       snapTo('right')
     } else if (currentX < -ACTION_WIDTH * 0.45 || (currentX < -15 && vx < -320)) {
@@ -131,22 +124,22 @@ export function SwipeableRow({
   }
 
   return (
-    <div ref={rowRef} className={cn('relative overflow-hidden bg-background', containerClassName)}>
-      {/* Swipe Right Action Background (Edit — revealed on left side when card moves right) */}
+    <div ref={rowRef} className={cn('relative overflow-hidden bg-surface-raised', containerClassName)}>
+      {/* Swipe Right Action Background (Edit) */}
       <motion.div
         style={{ opacity: leftBgOpacity }}
         className={cn(
           'absolute inset-y-0 left-0 w-24 flex items-center justify-start pl-6 pointer-events-none',
-          leftAction.bgClassName || 'bg-blue-500'
+          leftAction.bgClassName || 'bg-primary'
         )}
       >
         <motion.div style={{ scale: leftIconScale }} className="flex flex-col items-center text-white">
           {leftAction.icon}
-          <span className="text-[10px] font-bold uppercase mt-1">{leftAction.label}</span>
+          <span className="text-xs font-semibold mt-1">{leftAction.label}</span>
         </motion.div>
       </motion.div>
 
-      {/* Swipe Left Action Background (Delete — revealed on right side when card moves left) */}
+      {/* Swipe Left Action Background (Delete) */}
       <motion.div
         style={{ opacity: rightBgOpacity }}
         className={cn(
@@ -156,11 +149,11 @@ export function SwipeableRow({
       >
         <motion.div style={{ scale: rightIconScale }} className="flex flex-col items-center text-white">
           {rightAction.icon}
-          <span className="text-[10px] font-bold uppercase mt-1">{rightAction.label}</span>
+          <span className="text-xs font-semibold mt-1">{rightAction.label}</span>
         </motion.div>
       </motion.div>
 
-      {/* Clickable Action Targets (Active only when their respective side is open) */}
+      {/* Clickable Action Targets */}
       <div className="absolute inset-0 flex justify-between z-0 pointer-events-none">
         <button
           type="button"
@@ -170,7 +163,7 @@ export function SwipeableRow({
             leftAction.onClick()
           }}
           className={cn(
-            'w-20 h-full flex items-center justify-center',
+            'w-20 h-full flex items-center justify-center wall-focus',
             openSide === 'right' ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'
           )}
           aria-label={leftAction.label}
@@ -184,7 +177,7 @@ export function SwipeableRow({
             rightAction.onClick()
           }}
           className={cn(
-            'w-20 h-full flex items-center justify-center',
+            'w-20 h-full flex items-center justify-center wall-focus',
             openSide === 'left' ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'
           )}
           aria-label={rightAction.label}
@@ -201,15 +194,30 @@ export function SwipeableRow({
         dragElastic={0.08}
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
+        role={onRowClick ? 'button' : undefined}
+        tabIndex={onRowClick ? 0 : undefined}
+        onKeyDown={
+          onRowClick
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  onRowClick()
+                }
+              }
+            : undefined
+        }
         onClick={(e) => {
           if (isDraggingRef.current) return
           if (openSideRef.current !== 'none') {
             e.stopPropagation()
             snapTo('none')
+            return
           }
+          onRowClick?.()
         }}
         className={cn(
-          'relative z-10 bg-white active:bg-gray-50 transition-colors select-none',
+          'relative z-10 bg-card hover:bg-surface-hover/65 active:bg-surface-hover transition-colors select-none wall-focus',
+          onRowClick && 'cursor-pointer',
           contentClassName
         )}
       >

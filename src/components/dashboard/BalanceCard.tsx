@@ -2,9 +2,10 @@
 
 import { useState, useMemo } from 'react'
 import {
-  ArrowUpCircle,
-  ArrowDownCircle,
+  ArrowUpRight,
+  ArrowDownRight,
   Calendar,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   RotateCcw,
@@ -24,6 +25,7 @@ import { cn, formatCurrency } from '@/lib/utils'
 import {
   FALLBACK_RATES_PER_AED,
   convertAmount,
+  getCrossRate,
   type RatesPerAED,
 } from '@/lib/currency-rates'
 import { DraggableBottomSheet } from '@/components/shared/DraggableBottomSheet'
@@ -40,15 +42,23 @@ interface BalanceCardProps {
   transactions: SummaryTransaction[]
   currency?: string
   ratesPerAED?: RatesPerAED
+  accountCount?: number
 }
 
-type RangePreset = 'this_month' | 'last_month' | 'last_7_days' | 'last_30_days' | 'this_year' | 'custom'
+type RangePreset =
+  | 'this_month'
+  | 'last_month'
+  | 'last_7_days'
+  | 'last_30_days'
+  | 'this_year'
+  | 'custom'
 
 export function BalanceCard({
   totalBalance = 0,
   transactions = [],
   currency = 'AED',
   ratesPerAED = FALLBACK_RATES_PER_AED,
+  accountCount = 0,
 }: BalanceCardProps) {
   const [today] = useState(() => new Date())
   const [monthCursor, setMonthCursor] = useState(() => startOfMonth(new Date()))
@@ -73,9 +83,7 @@ export function BalanceCard({
     setEndDate(end)
     setDraftStart(start)
     setDraftEnd(end)
-    setPreset(
-      start === defaultStart && end === defaultEnd ? 'this_month' : 'custom'
-    )
+    setPreset(start === defaultStart && end === defaultEnd ? 'this_month' : 'custom')
   }
 
   const handleStepMonth = (dir: -1 | 1) => {
@@ -127,7 +135,6 @@ export function BalanceCard({
     setIsPickerOpen(false)
   }
 
-  // Strictly filter transactions within [startDate, endDate] inclusive using live/manual rates
   const { income, expense } = useMemo(() => {
     let inc = 0
     let exp = 0
@@ -143,7 +150,6 @@ export function BalanceCard({
     return { income: inc, expense: exp }
   }, [transactions, startDate, endDate, currency, ratesPerAED])
 
-  // Human-readable active period label
   const periodLabel = useMemo(() => {
     try {
       const s = parseISO(startDate)
@@ -176,125 +182,144 @@ export function BalanceCard({
     }
   }, [startDate, endDate])
 
+  const rateSubtitle = useMemo(() => {
+    const pairTarget = currency === 'INR' ? 'AED' : 'INR'
+    const rate = getCrossRate(currency, pairTarget, ratesPerAED)
+    const formattedRate =
+      pairTarget === 'INR' ? `₹${rate.toFixed(2)}` : `${pairTarget} ${rate.toFixed(4)}`
+    const walletPart =
+      accountCount > 0
+        ? `${accountCount} ${accountCount === 1 ? 'wallet' : 'wallets'} · `
+        : ''
+    return `${walletPart}1 ${currency} = ${formattedRate}`
+  }, [currency, ratesPerAED, accountCount])
+
   return (
-    <div className="px-4 space-y-3">
-      {/* Main Live Wallet Balance */}
-      <div className="ios-card p-5 bg-primary shadow-md shadow-primary/20">
-        <p className="text-black/80 text-[10px] font-bold uppercase tracking-widest mb-1">
-          Total Balance
-        </p>
-        <h2 className="text-3xl font-bold tracking-tight text-black">
-          {formatCurrency(totalBalance, currency)}
-        </h2>
-      </div>
+    <section
+      aria-label="Total Balance and Period Summary"
+      className="bg-card border border-border-strong rounded-3xl p-5 relative overflow-hidden"
+      style={{ boxShadow: 'var(--shadow-hero)' }}
+    >
+      <div className="relative z-10 flex flex-col gap-4">
+        {/* 1. HERO: Total Balance (Max 28px, never truncated) */}
+        <div>
+          <p className="text-[12px] leading-[16px] font-semibold text-secondary">
+            Total Net Balance
+          </p>
 
-      {/* Period / Date Range Control Bar (Defaults to Current Month) */}
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <div className="flex items-center bg-white rounded-full border border-border/60 shadow-2xs p-0.5 min-w-0">
-          {isFullMonthView && (
+          <h2 className="text-[28px] leading-[34px] tracking-tight font-bold tabular-nums text-foreground mt-1 whitespace-nowrap">
+            {totalBalance < 0 ? '− ' : ''}
+            {formatCurrency(Math.abs(totalBalance), currency)}
+          </h2>
+
+          <p className="text-[12px] leading-[16px] text-secondary tabular-nums mt-1">
+            {rateSubtitle}
+          </p>
+        </div>
+
+        <div className="h-px w-full bg-border" />
+
+        {/* 2. SECONDARY: Period Control + Non-Truncated Income / Expense Summary */}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 w-full">
+            {isFullMonthView && (
+              <button
+                type="button"
+                onClick={() => handleStepMonth(-1)}
+                aria-label="Previous month"
+                className="w-11 h-11 rounded-xl bg-surface-raised hover:bg-surface-hover border border-border-strong text-foreground flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer wall-focus"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => handleStepMonth(-1)}
-              aria-label="Previous month"
-              className="w-7 h-7 rounded-full flex items-center justify-center text-secondary active:bg-gray-100 transition-colors shrink-0 cursor-pointer"
+              onClick={() => {
+                setDraftStart(startDate)
+                setDraftEnd(endDate)
+                setIsPickerOpen(true)
+              }}
+              className="flex-1 h-11 px-3.5 rounded-xl bg-surface-raised hover:bg-surface-hover border border-border-strong text-foreground inline-flex items-center justify-center gap-2 text-[13px] leading-[18px] font-semibold min-w-0 active:scale-[0.99] transition-all cursor-pointer wall-focus"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <Calendar className="w-4 h-4 text-primary-text shrink-0" />
+              <span className="truncate">{periodLabel}</span>
+              <ChevronDown className="w-4 h-4 text-secondary shrink-0" />
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setDraftStart(startDate)
-              setDraftEnd(endDate)
-              setIsPickerOpen(true)
-            }}
-            className="px-2.5 py-1 flex items-center gap-1.5 text-xs font-bold text-foreground active:opacity-70 transition-opacity min-w-0 cursor-pointer"
-          >
-            <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span className="truncate">{periodLabel}</span>
-          </button>
+            {isFullMonthView && (
+              <button
+                type="button"
+                onClick={() => handleStepMonth(1)}
+                aria-label="Next month"
+                className="w-11 h-11 rounded-xl bg-surface-raised hover:bg-surface-hover border border-border-strong text-foreground flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer wall-focus"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
 
-          {isFullMonthView && (
-            <button
-              type="button"
-              onClick={() => handleStepMonth(1)}
-              aria-label="Next month"
-              className="w-7 h-7 rounded-full flex items-center justify-center text-secondary active:bg-gray-100 transition-colors shrink-0 cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {!isCurrentDefaultMonth ? (
-          <button
-            type="button"
-            onClick={() => handleSelectPreset('this_month')}
-            className="text-[11px] font-bold text-primary flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 active:scale-95 transition-transform shrink-0 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>This Month</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setDraftStart(startDate)
-              setDraftEnd(endDate)
-              setIsPickerOpen(true)
-            }}
-            className="text-[11px] font-bold text-primary px-2 py-1 active:opacity-70 shrink-0 cursor-pointer"
-          >
-            Date Range
-          </button>
-        )}
-      </div>
-
-      {/* Period Summary Pills (Strictly Filtered to Selected Month / Date Range) */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-        <div className="ios-card p-2.5 sm:p-3 flex items-center space-x-2 min-w-0">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-success/10 flex items-center justify-center shrink-0">
-            <ArrowUpCircle className="w-4 h-4 sm:w-5 sm:h-5 text-success" />
+            {!isCurrentDefaultMonth && (
+              <button
+                type="button"
+                onClick={() => handleSelectPreset('this_month')}
+                aria-label="Clear date range"
+                title="Back to This Month"
+                className="h-11 px-3 rounded-xl bg-primary-soft text-primary-text text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer hover:opacity-85 active:scale-95 transition-all wall-focus"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
           </div>
-          <div className="min-w-0">
-            <p className="text-[9px] uppercase font-bold text-secondary tracking-wider leading-none mb-1">
-              Income
-            </p>
-            <p className="text-xs sm:text-sm font-bold text-success leading-none truncate">
-              {formatCurrency(income, currency)}
-            </p>
-          </div>
-        </div>
 
-        <div className="ios-card p-2.5 sm:p-3 flex items-center space-x-2 min-w-0">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-danger/10 flex items-center justify-center shrink-0">
-            <ArrowDownCircle className="w-4 h-4 sm:w-5 sm:h-5 text-danger" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[9px] uppercase font-bold text-secondary tracking-wider leading-none mb-1">
-              Expense
-            </p>
-            <p className="text-xs sm:text-sm font-bold text-danger leading-none truncate">
-              {formatCurrency(expense, currency)}
-            </p>
+          {/* Side-by-Side Income & Expense — Consistent Up/Down Arrows, Never Truncated */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl p-3.5 bg-surface-raised border border-border flex flex-col gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="w-6 h-6 rounded-lg bg-success-bg text-success border border-success-border flex items-center justify-center shrink-0"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2.5} />
+                </span>
+                <span className="text-[12px] leading-[16px] font-medium text-secondary">
+                  Income
+                </span>
+              </div>
+              <p className="text-[15px] sm:text-[17px] leading-[21px] font-bold tabular-nums text-success break-words">
+                + {formatCurrency(income, currency)}
+              </p>
+            </div>
+
+            <div className="rounded-2xl p-3.5 bg-surface-raised border border-border flex flex-col gap-1.5 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="w-6 h-6 rounded-lg bg-danger-bg text-danger border border-danger-border flex items-center justify-center shrink-0"
+                >
+                  <ArrowDownRight className="w-3.5 h-3.5" strokeWidth={2.5} />
+                </span>
+                <span className="text-[12px] leading-[16px] font-medium text-secondary">
+                  Expense
+                </span>
+              </div>
+              <p className="text-[15px] sm:text-[17px] leading-[21px] font-bold tabular-nums text-danger break-words">
+                − {formatCurrency(expense, currency)}
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Draggable iOS Date Range Bottom Sheet */}
       <DraggableBottomSheet
         isOpen={isPickerOpen}
         onClose={() => setIsPickerOpen(false)}
         title="Summary Date Range"
         subtitle="Filter dashboard Income & Expense by month or custom dates"
       >
-        <div className="space-y-5">
-          {/* Quick Presets */}
-          <div className="space-y-2">
-            <p className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
-              Quick Periods
-            </p>
+        <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-2">
+            <p className="text-[12px] leading-[16px] font-semibold text-secondary">Quick Periods</p>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { id: 'this_month', label: 'This Month' },
@@ -310,10 +335,10 @@ export function BalanceCard({
                     type="button"
                     onClick={() => handleSelectPreset(item.id as RangePreset)}
                     className={cn(
-                      'px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all active:scale-95 text-left',
+                      'h-11 px-3.5 rounded-xl text-[13px] leading-[18px] font-semibold text-left cursor-pointer transition-all wall-focus',
                       isSelected
-                        ? 'bg-primary text-white border-primary shadow-sm shadow-primary/20'
-                        : 'bg-white text-foreground border-border/60'
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'bg-surface-raised hover:bg-surface-hover text-foreground border border-border-strong'
                     )}
                   >
                     {item.label}
@@ -323,14 +348,11 @@ export function BalanceCard({
             </div>
           </div>
 
-          {/* Custom Start & End Date Form */}
-          <form onSubmit={handleApplyCustomRange} className="space-y-4">
-            <p className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
-              Custom Date Range
-            </p>
-            <div className="ios-card overflow-hidden">
-              <div className="px-4 py-3.5 flex items-center justify-between gap-3 border-b border-border bg-white">
-                <span className="text-sm font-medium text-secondary shrink-0">From</span>
+          <form onSubmit={handleApplyCustomRange} className="flex flex-col gap-4">
+            <p className="text-[12px] leading-[16px] font-semibold text-secondary">Custom Date Range</p>
+            <div className="bg-card border border-border rounded-2xl overflow-hidden divide-y divide-border">
+              <label className="px-4 h-12 flex items-center justify-between gap-4 bg-card">
+                <span className="text-[13px] font-medium text-secondary shrink-0">From</span>
                 <input
                   type="date"
                   required
@@ -339,11 +361,11 @@ export function BalanceCard({
                     setDraftStart(e.target.value)
                     setPreset('custom')
                   }}
-                  className="text-sm font-bold outline-none bg-transparent text-right min-w-0"
+                  className="text-[14px] font-semibold text-foreground outline-none bg-transparent text-right min-w-0 rounded-lg px-2 py-1"
                 />
-              </div>
-              <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-white">
-                <span className="text-sm font-medium text-secondary shrink-0">To</span>
+              </label>
+              <label className="px-4 h-12 flex items-center justify-between gap-4 bg-card">
+                <span className="text-[13px] font-medium text-secondary shrink-0">To</span>
                 <input
                   type="date"
                   required
@@ -352,20 +374,20 @@ export function BalanceCard({
                     setDraftEnd(e.target.value)
                     setPreset('custom')
                   }}
-                  className="text-sm font-bold outline-none bg-transparent text-right min-w-0"
+                  className="text-[14px] font-semibold text-foreground outline-none bg-transparent text-right min-w-0 rounded-lg px-2 py-1"
                 />
-              </div>
+              </label>
             </div>
 
             <button
               type="submit"
-              className="w-full bg-primary text-white py-3.5 rounded-2xl font-bold shadow-lg shadow-primary/20 active:scale-95 transition-all"
+              className="w-full h-12 rounded-2xl wall-btn-primary wall-focus text-[15px] leading-[21px] font-semibold shadow-sm cursor-pointer"
             >
               Apply Date Range
             </button>
           </form>
         </div>
       </DraggableBottomSheet>
-    </div>
+    </section>
   )
 }

@@ -16,14 +16,14 @@ const accountTypes = [
 ]
 
 const colors = [
-  '#3B82F6', // Blue
-  '#10B981', // Green
-  '#F59E0B', // Amber
-  '#EF4444', // Red
-  '#8B5CF6', // Violet
-  '#EC4899', // Pink
-  '#64748B', // Slate
-  '#000000', // Black
+  '#3B82F6',
+  '#10B981',
+  '#F59E0B',
+  '#EF4444',
+  '#8B5CF6',
+  '#EC4899',
+  '#64748B',
+  '#0EA5E9',
 ]
 
 interface AddAccountFormProps {
@@ -110,29 +110,30 @@ export function AddAccountForm({ onSuccess }: AddAccountFormProps = {}) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="ios-card overflow-hidden">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <div className="wall-card overflow-hidden divide-y divide-border">
         {/* Name Input */}
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-white border-b border-border">
-          <span className="text-sm font-medium text-secondary shrink-0">Account Name</span>
+        <label className="px-4 min-h-[52px] flex items-center justify-between gap-4 bg-card">
+          <span className="t-meta font-medium text-secondary shrink-0">Account Name</span>
           <input
             type="text"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Salary Account"
-            className="text-sm min-w-0 flex-1 outline-none bg-transparent text-right font-bold"
+            placeholder="e.g. DIB or SBI"
+            className="t-body min-w-0 flex-1 outline-none bg-transparent text-right font-semibold text-foreground placeholder:text-secondary/50"
           />
-        </div>
+        </label>
 
         {/* Balance Input */}
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-white border-b border-border">
-          <span className="text-sm font-medium text-secondary shrink-0">Balance</span>
-          <div className="flex items-center justify-end min-w-0 flex-1 space-x-2">
+        <div className="px-4 min-h-[52px] flex items-center justify-between gap-4 bg-card">
+          <span className="t-meta font-medium text-secondary shrink-0">Balance</span>
+          <div className="flex items-center justify-end min-w-0 flex-1 gap-2">
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="text-xs font-bold bg-gray-100 px-2 py-1 rounded outline-none shrink-0"
+              aria-label="Account currency"
+              className="h-9 t-meta font-semibold bg-surface-raised border border-border px-2.5 rounded-xl outline-none shrink-0 wall-focus"
             >
               <option value="AED">AED</option>
               <option value="INR">INR</option>
@@ -145,74 +146,74 @@ export function AddAccountForm({ onSuccess }: AddAccountFormProps = {}) {
               value={balance}
               onChange={(e) => setBalance(e.target.value)}
               placeholder="0.00"
-              className="text-sm min-w-0 w-full outline-none bg-transparent text-right font-bold"
+              className="t-body tabular-nums min-w-0 w-full outline-none bg-transparent text-right font-semibold text-foreground placeholder:text-secondary/50"
             />
           </div>
         </div>
 
         {/* Type Selector */}
-        <div className="px-4 py-4 bg-white border-b border-border">
-          <p className="text-xs font-bold text-secondary uppercase tracking-widest mb-3">
-            Account Type
-          </p>
+        <div className="p-4 bg-card">
+          <p className="t-meta font-semibold text-secondary mb-3">Account Type</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {accountTypes.map((t) => {
               const Icon = t.icon
+              const isSelected = type === t.id
               return (
                 <button
                   key={t.id}
                   type="button"
                   onClick={() => handleTypeSelect(t.id)}
                   className={cn(
-                    'flex flex-col items-center justify-center p-3 rounded-xl border transition-all active:scale-95',
-                    type === t.id
-                      ? 'bg-primary/5 border-primary text-primary'
-                      : 'bg-white border-border text-secondary'
+                    'min-h-[64px] flex flex-col items-center justify-center p-3 rounded-2xl border transition-all active:scale-95 wall-focus cursor-pointer',
+                    isSelected
+                      ? 'bg-primary-soft border-primary text-primary-text'
+                      : 'bg-surface-raised border-border text-secondary hover:bg-surface-hover'
                   )}
                 >
                   <Icon className="w-5 h-5 mb-1" />
-                  <span className="text-[10px] font-bold">{t.name}</span>
+                  <span className="t-meta font-semibold">{t.name}</span>
                 </button>
               )
             })}
           </div>
         </div>
 
-        {/* Icon Picker (Preset Vector Icons + Upload Custom Bank Logo to /public/uploads/accounts) */}
+        {/* Icon Picker */}
         <AccountIconPicker value={icon} color={color} onChange={handleIconChange} />
 
         {/* Color Selector */}
-        <div className="px-4 py-4 bg-white border-b border-border">
-          <p className="text-xs font-bold text-secondary uppercase tracking-widest mb-3">
-            Card Color
-          </p>
+        <div className="p-4 bg-card">
+          <p className="t-meta font-semibold text-secondary mb-3">Card Color</p>
           <div className="flex flex-wrap gap-3">
             {colors.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => setColor(c)}
+                aria-label={`Select color ${c}`}
                 className={cn(
-                  'w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-90',
-                  color === c && 'ring-2 ring-offset-2 ring-primary'
+                  'w-11 h-11 rounded-full flex items-center justify-center transition-transform active:scale-90 wall-focus cursor-pointer',
+                  color === c && 'ring-2 ring-offset-2 ring-offset-card ring-primary'
                 )}
                 style={{ backgroundColor: c }}
               >
-                {color === c && <Check className="w-4 h-4 text-white" />}
+                {color === c && <Check className="w-5 h-5 text-white" />}
               </button>
             ))}
           </div>
         </div>
 
         {/* Default Account Toggle */}
-        <div className="px-4 py-3.5 flex items-center justify-between gap-3 bg-white">
-          <span className="text-sm font-medium text-secondary">Set as Default</span>
+        <div className="px-4 min-h-[56px] flex items-center justify-between gap-4 bg-card">
+          <span className="t-meta font-medium text-secondary">Set as Default</span>
           <button
             type="button"
+            role="switch"
+            aria-checked={isDefault}
             onClick={() => setIsDefault(!isDefault)}
             className={cn(
-              'w-12 h-7 rounded-full transition-colors relative shrink-0',
-              isDefault ? 'bg-primary' : 'bg-gray-200'
+              'w-12 h-7 rounded-full transition-colors relative shrink-0 wall-focus cursor-pointer',
+              isDefault ? 'bg-primary' : 'bg-border-strong'
             )}
           >
             <span
@@ -226,13 +227,13 @@ export function AddAccountForm({ onSuccess }: AddAccountFormProps = {}) {
       </div>
 
       {errorMsg && (
-        <p className="text-xs font-bold text-danger text-center px-2">{errorMsg}</p>
+        <p className="t-meta font-semibold text-danger text-center px-2">{errorMsg}</p>
       )}
 
       <button
         type="submit"
         disabled={loading}
-        className="w-full bg-primary text-white py-3.5 rounded-2xl font-bold shadow-lg shadow-primary/20 active:scale-95 transition-all disabled:opacity-50"
+        className="w-full h-12 rounded-2xl wall-btn-primary wall-focus t-body font-semibold shadow-sm cursor-pointer"
       >
         {loading ? 'Creating...' : 'Create Account'}
       </button>

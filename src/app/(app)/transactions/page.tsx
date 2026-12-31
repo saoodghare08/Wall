@@ -53,6 +53,7 @@ export default async function TransactionsPage() {
       categories={categoriesRes.data || []}
       baseCurrency={baseCurrency}
       ratesPerAED={exchangeCtx.ratesPerAED}
+      hasError={Boolean(txRes.error)}
     />
   )
 }

@@ -170,10 +170,10 @@ export function BulkImportForm({
 
   if (success) {
     return (
-      <div className="ios-card p-12 text-center flex flex-col items-center">
-        <CheckCircle2 className="w-16 h-16 text-primary mb-4 animate-bounce" />
-        <h2 className="text-xl font-bold">Import Successful!</h2>
-        <p className="text-secondary text-sm">Redirecting to transactions...</p>
+      <div className="wall-card p-10 text-center flex flex-col items-center gap-3">
+        <CheckCircle2 className="w-16 h-16 text-success animate-bounce" />
+        <h2 className="t-title font-bold text-foreground">Import Successful!</h2>
+        <p className="text-secondary t-meta">Redirecting to transactions...</p>
       </div>
     )
   }
@@ -181,19 +181,20 @@ export function BulkImportForm({
   return (
     <div className="space-y-6">
       {/* Template Section */}
-      <div className="ios-card p-3.5 sm:p-4 bg-primary/5 border-primary/20 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center space-x-3 min-w-0">
-          <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary shrink-0">
+      <div className="wall-card p-4 bg-primary-soft border border-border-strong flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-12 h-12 bg-card border border-border rounded-2xl flex items-center justify-center text-primary-text shrink-0">
             <Download className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-bold">Need a template?</p>
-            <p className="text-[10px] text-secondary font-medium leading-snug">Pre-filled with your accounts & categories</p>
+            <p className="t-body font-semibold text-foreground">Need a template?</p>
+            <p className="t-meta text-secondary">Pre-filled with your accounts &amp; categories</p>
           </div>
         </div>
-        <button 
+        <button
+          type="button"
           onClick={downloadTemplate}
-          className="bg-white text-primary text-[10px] font-black uppercase px-3.5 py-2 rounded-lg border border-primary/20 shadow-sm active:scale-95 transition-all shrink-0"
+          className="h-11 px-4 rounded-xl wall-btn-surface wall-focus t-meta font-semibold text-primary-text shrink-0 cursor-pointer"
         >
           Download
         </button>
@@ -201,70 +202,87 @@ export function BulkImportForm({
 
       {/* Upload Zone */}
       <div className="relative">
-        <input 
-          type="file" 
+        <input
+          type="file"
           accept=".csv"
           onChange={handleFileChange}
           className="absolute inset-0 opacity-0 cursor-pointer z-10"
         />
-        <div className={cn(
-          "ios-card p-10 border-2 border-dashed flex flex-col items-center justify-center transition-colors",
-          file ? "border-primary bg-primary/5" : "border-border bg-white"
-        )}>
-          <div className={cn(
-            "w-12 h-12 rounded-full flex items-center justify-center mb-3",
-            file ? "bg-primary text-white" : "bg-gray-100 text-secondary"
-          )}>
+        <div
+          className={cn(
+            'wall-card p-10 border-2 border-dashed flex flex-col items-center justify-center transition-colors',
+            file ? 'border-primary bg-primary-soft' : 'border-border-strong bg-card'
+          )}
+        >
+          <div
+            className={cn(
+              'w-12 h-12 rounded-2xl flex items-center justify-center mb-3',
+              file ? 'bg-primary text-primary-foreground' : 'bg-surface-raised text-secondary'
+            )}
+          >
             <Upload className="w-6 h-6" />
           </div>
-          <p className="text-sm font-bold">{file ? file.name : "Tap to upload CSV"}</p>
-          <p className="text-[10px] text-secondary font-medium mt-1">Files should be under 5MB</p>
+          <p className="t-body font-semibold text-foreground">{file ? file.name : 'Tap to upload CSV'}</p>
+          <p className="t-meta text-secondary mt-1">Files should be under 5MB</p>
         </div>
       </div>
 
       {/* Preview Section */}
       {preview.length > 0 && (
-        <div className="space-y-3 animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="space-y-4">
           <div className="flex items-center justify-between px-1">
-            <h3 className="text-xs font-black uppercase tracking-widest text-secondary">
+            <h3 className="t-meta font-semibold text-secondary">
               Preview ({preview.length} Items)
             </h3>
-            <button onClick={() => { setFile(null); setPreview([]); }} className="text-danger text-[10px] font-bold">Clear</button>
+            <button
+              type="button"
+              onClick={() => {
+                setFile(null)
+                setPreview([])
+              }}
+              className="min-h-[44px] px-3 rounded-xl wall-focus text-danger t-meta font-semibold cursor-pointer"
+            >
+              Clear
+            </button>
           </div>
-          
-          <div className="ios-card overflow-hidden divide-y divide-border/50 max-h-60 overflow-y-auto">
+
+          <div className="wall-card overflow-hidden divide-y divide-border max-h-60 overflow-y-auto">
             {preview.map((row, i) => (
-              <div key={i} className="p-3 bg-white flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold">{row.note || "No note"}</p>
-                  <p className="text-[10px] text-secondary font-medium">
-                    {row.date} • {row.categoryName}
+              <div key={i} className="p-4 bg-card flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="t-body font-semibold text-foreground truncate">{row.note || 'No note'}</p>
+                  <p className="t-meta text-secondary truncate">
+                    {row.date} · {row.categoryName}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className={cn(
-                    "text-xs font-black",
-                    row.type === 'income' ? "text-primary" : "text-danger"
-                  )}>
-                    {row.type === 'income' ? "+" : "-"}{row.currency} {row.amount}
+                <div className="text-right shrink-0">
+                  <p
+                    className={cn(
+                      't-body font-bold tabular-nums',
+                      row.type === 'income' ? 'text-success' : 'text-danger'
+                    )}
+                  >
+                    {row.type === 'income' ? '+ ' : '− '}
+                    {row.currency} {row.amount}
                   </p>
-                  <p className="text-[10px] text-secondary font-medium">{row.accountName}</p>
+                  <p className="t-meta text-secondary">{row.accountName}</p>
                 </div>
               </div>
             ))}
           </div>
 
           {error && (
-            <div className="p-3 bg-danger/10 border border-danger/20 rounded-xl flex items-center space-x-2 text-danger">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <p className="text-[10px] font-bold leading-tight">{error}</p>
+            <div className="p-4 bg-danger-bg border border-danger-border rounded-2xl flex items-center gap-3 text-danger">
+              <AlertCircle className="w-5 h-5 shrink-0" />
+              <p className="t-meta font-semibold">{error}</p>
             </div>
           )}
 
           <button
+            type="button"
             onClick={handleUpload}
             disabled={loading}
-            className="w-full bg-primary text-white py-4 rounded-2xl font-bold shadow-lg shadow-primary/20 active:scale-95 transition-all disabled:opacity-50"
+            className="w-full h-12 rounded-2xl wall-btn-primary wall-focus t-body font-semibold shadow-sm cursor-pointer"
           >
             {loading ? 'Importing...' : `Confirm Import (${preview.length} Items)`}
           </button>

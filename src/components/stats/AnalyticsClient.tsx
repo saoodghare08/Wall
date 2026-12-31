@@ -31,13 +31,14 @@ import {
 } from 'date-fns'
 import {
   Calendar,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
   TrendingUp,
   TrendingDown,
   ArrowUpRight,
-  ArrowDownLeft,
+  ArrowDownRight,
   Award,
   Flame,
   Activity,
@@ -177,10 +178,19 @@ export function AnalyticsClient({
   const [selectedAccounts, setSelectedAccounts] = useState<string[]>([])
   const [selectedCategories, setSelectedCategories] = useState<string[]>([])
 
-  // Interactive chart toggles
+  // Interactive chart toggles & active interaction tracking (prevents stuck tooltips on load)
   const [trendMode, setTrendMode] = useState<'daily' | 'monthly'>('daily')
   const [categoryTab, setCategoryTab] = useState<'expense' | 'income'>('expense')
   const [recordsTab, setRecordsTab] = useState<'expenses' | 'incomes'>('expenses')
+  const [isTrendActive, setIsTrendActive] = useState(false)
+  const [isDonutActive, setIsDonutActive] = useState(false)
+  const [isWeekdayActive, setIsWeekdayActive] = useState(false)
+
+  const formatMetricNumber = (val: number) =>
+    new Intl.NumberFormat('en-AE', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(Math.abs(val))
 
   const isDefaultState =
     preset === 'this_month' &&
@@ -739,62 +749,64 @@ export function AnalyticsClient({
   }
 
   return (
-    <div className="pb-28">
-      {/* Sticky Top Header + Period Bar */}
-      <div className="pt-6 sm:pt-8 px-4 pb-3 bg-white/85 backdrop-blur-md sticky top-0 z-20 border-b border-border/70">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold">Analytics</h1>
-            <p className="text-secondary text-xs font-medium">{periodLabel} Insights</p>
+    <div className="pb-6">
+      {/* Sticky Top Header + Separate Rows for Month & Wallet Chips */}
+      <div className="sticky top-0 z-20 bg-background/90 backdrop-blur-xl border-b border-border">
+        <div className="max-w-[1200px] mx-auto px-4 lg:px-8 pt-5 pb-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-[20px] leading-[26px] font-bold text-foreground">Stats</h1>
+              <p className="text-secondary text-[12px] leading-[16px] font-medium truncate">
+                {periodLabel} · Values in {baseCurrency}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleExportReport}
+                aria-label="Export Stats CSV"
+                title="Export Stats CSV"
+                className="w-11 h-11 rounded-xl wall-btn-surface wall-focus flex items-center justify-center cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftStart(startDate || defaultStart)
+                  setDraftEnd(endDate || defaultEnd)
+                  setIsFilterOpen(true)
+                }}
+                className={cn(
+                  'h-11 px-3.5 rounded-xl flex items-center gap-1.5 text-[13px] font-semibold wall-focus cursor-pointer',
+                  activeFilterCount > 0
+                    ? 'wall-btn-primary shadow-xs'
+                    : 'wall-btn-surface'
+                )}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                <span className="hidden sm:inline">Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="min-w-[20px] h-[20px] px-1 rounded-full bg-white text-primary text-[11px] font-bold flex items-center justify-center">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
 
+          {/* Row 1: Month Selector + Single Clear Action */}
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportReport}
-              aria-label="Export Analytics CSV"
-              title="Export Analytics Report"
-              className="w-9 h-9 rounded-xl bg-gray-100 text-foreground flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDraftStart(startDate || defaultStart)
-                setDraftEnd(endDate || defaultEnd)
-                setIsFilterOpen(true)
-              }}
-              className={cn(
-                'h-9 px-3 rounded-xl flex items-center gap-1.5 text-xs font-bold active:scale-90 transition-all cursor-pointer',
-                activeFilterCount > 0
-                  ? 'bg-primary text-white shadow-md shadow-primary/20'
-                  : 'bg-gray-100 text-foreground'
-              )}
-            >
-              <SlidersHorizontal className="w-4 h-4" />
-              <span className="hidden sm:inline">Filters</span>
-              {activeFilterCount > 0 && (
-                <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-white text-primary text-[10px] font-black flex items-center justify-center">
-                  {activeFilterCount}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Period Navigator + Quick Account Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-          <div className="flex items-center bg-gray-100 rounded-full p-0.5 shrink-0">
             {isSingleFullMonth && (
               <button
                 type="button"
                 onClick={() => handleStepMonth(-1)}
                 aria-label="Previous Month"
-                className="w-6 h-6 rounded-full flex items-center justify-center text-secondary active:bg-white transition-colors cursor-pointer"
+                className="w-10 h-10 rounded-xl wall-btn-surface wall-focus flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
             )}
             <button
@@ -804,100 +816,109 @@ export function AnalyticsClient({
                 setDraftEnd(endDate || defaultEnd)
                 setIsFilterOpen(true)
               }}
-              className="px-2.5 py-1 flex items-center gap-1 text-[11px] font-bold text-foreground cursor-pointer"
+              className="flex-1 sm:flex-none h-10 px-3.5 rounded-xl wall-btn-surface wall-focus inline-flex items-center justify-center gap-2 text-[13px] font-semibold min-w-0 cursor-pointer"
             >
-              <Calendar className="w-3 h-3 text-primary shrink-0" />
-              <span>{periodLabel}</span>
+              <Calendar className="w-4 h-4 text-primary-text shrink-0" />
+              <span className="truncate">{periodLabel}</span>
+              <ChevronDown className="w-4 h-4 text-secondary shrink-0" />
             </button>
             {isSingleFullMonth && (
               <button
                 type="button"
                 onClick={() => handleStepMonth(1)}
                 aria-label="Next Month"
-                className="w-6 h-6 rounded-full flex items-center justify-center text-secondary active:bg-white transition-colors cursor-pointer"
+                className="w-10 h-10 rounded-xl wall-btn-surface wall-focus flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+
+            {!isDefaultState && (
+              <button
+                type="button"
+                onClick={resetAll}
+                className="h-10 px-3 rounded-xl text-[12px] font-semibold text-primary-text bg-primary-soft flex items-center gap-1 shrink-0 cursor-pointer wall-focus ml-auto sm:ml-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Clear</span>
               </button>
             )}
           </div>
 
-          {/* Quick Account Filter Pills */}
-          <button
-            type="button"
-            onClick={() => setSelectedAccounts([])}
-            className={cn(
-              'px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0 transition-all cursor-pointer',
-              selectedAccounts.length === 0
-                ? 'bg-primary text-white shadow-2xs'
-                : 'bg-gray-100 text-secondary'
-            )}
-          >
-            All Wallets
-          </button>
-
-          {accounts.map((acc) => {
-            const active = selectedAccounts.includes(acc.id)
-            return (
+          {/* Row 2: Dedicated Wallet Chips Row with Right Edge Fade */}
+          <div className="relative">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pr-8">
               <button
-                key={acc.id}
                 type="button"
-                onClick={() => toggleAccount(acc.id)}
+                onClick={() => setSelectedAccounts([])}
                 className={cn(
-                  'px-2.5 py-1.5 rounded-full text-[10px] font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer',
-                  active
-                    ? 'bg-primary/12 text-primary ring-1 ring-primary/30'
-                    : 'bg-gray-100 text-secondary'
+                  'min-h-[34px] px-3 rounded-full text-[12px] font-semibold shrink-0 transition-all cursor-pointer wall-focus',
+                  selectedAccounts.length === 0
+                    ? 'wall-btn-primary shadow-xs'
+                    : 'wall-btn-surface text-secondary'
                 )}
               >
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: acc.color || '#007AFF' }}
-                />
-                <span>{acc.name}</span>
+                All Wallets
               </button>
-            )
-          })}
 
-          {!isDefaultState && (
-            <button
-              type="button"
-              onClick={resetAll}
-              className="px-2.5 py-1.5 rounded-full text-[10px] font-bold text-danger bg-danger/10 flex items-center gap-1 shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset</span>
-            </button>
-          )}
+              {accounts.map((acc) => {
+                const active = selectedAccounts.includes(acc.id)
+                return (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    onClick={() => toggleAccount(acc.id)}
+                    className={cn(
+                      'min-h-[34px] px-3 rounded-full text-[12px] font-semibold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer wall-focus',
+                      active
+                        ? 'bg-primary-soft text-primary-text border border-primary'
+                        : 'wall-btn-surface text-secondary'
+                    )}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: acc.color || '#3B82F6' }}
+                    />
+                    <span>{acc.name}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-linear-to-l from-background to-transparent"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Main Analytics Content */}
-      <div className="px-4 mt-4 space-y-5">
-        {/* 1. Net Cash Flow & Savings Rate Hero Card */}
-        <div className="ios-card p-5 bg-white border border-border/40">
-          <div className="flex items-start justify-between gap-2">
+      {/* Main Stats Content */}
+      <div className="max-w-[1200px] mx-auto px-4 lg:px-8 mt-5 space-y-5">
+        {/* 1. Net Cash Flow & Savings Rate Card (Headline <= 22px, NEVER truncated) */}
+        <div className="wall-hero-card p-5 bg-card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-secondary">
+              <p className="text-[12px] leading-[16px] font-semibold text-secondary">
                 Net Cash Flow
               </p>
               <h2
                 className={cn(
-                  'text-2xl sm:text-3xl font-black tracking-tight mt-0.5 truncate',
+                  'text-[22px] leading-[28px] tabular-nums font-bold mt-1 whitespace-nowrap',
                   analytics.netCashFlow >= 0 ? 'text-success' : 'text-danger'
                 )}
               >
-                {analytics.netCashFlow >= 0 ? '+' : ''}
-                {formatCurrency(analytics.netCashFlow, baseCurrency)}
+                {analytics.netCashFlow >= 0 ? '+ ' : '− '}
+                {formatCurrency(Math.abs(analytics.netCashFlow), baseCurrency)}
               </h2>
             </div>
 
             {analytics.savingsRate !== null && (
               <div
                 className={cn(
-                  'px-2.5 py-1 rounded-full text-[11px] font-black flex items-center gap-1 shrink-0',
+                  'px-2.5 py-1 rounded-full text-[12px] font-semibold flex items-center gap-1 shrink-0 border',
                   analytics.savingsRate >= 0
-                    ? 'bg-success/12 text-success'
-                    : 'bg-danger/12 text-danger'
+                    ? 'bg-success-bg text-success border-success-border'
+                    : 'bg-danger-bg text-danger border-danger-border'
                 )}
               >
                 {analytics.savingsRate >= 0 ? (
@@ -910,10 +931,9 @@ export function AnalyticsClient({
             )}
           </div>
 
-          {/* Income vs Expense Ratio Bar */}
           {(analytics.totalIncome > 0 || analytics.totalExpense > 0) && (
             <div className="mt-4 space-y-1.5">
-              <div className="h-2.5 w-full rounded-full bg-gray-100 overflow-hidden flex">
+              <div className="h-2.5 w-full rounded-full bg-surface-raised overflow-hidden flex border border-border">
                 <div
                   className="bg-success h-full transition-all duration-500"
                   style={{
@@ -935,39 +955,39 @@ export function AnalyticsClient({
                   }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[10px] font-bold text-secondary">
-                <span>
-                  Inflow: {formatCurrency(analytics.totalIncome, baseCurrency)}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-semibold text-secondary tabular-nums">
+                <span className="whitespace-nowrap">
+                  Inflow: + {formatCurrency(analytics.totalIncome, baseCurrency)}
                 </span>
-                <span>
-                  Outflow: {formatCurrency(analytics.totalExpense, baseCurrency)}
+                <span className="whitespace-nowrap">
+                  Outflow: − {formatCurrency(analytics.totalExpense, baseCurrency)}
                 </span>
               </div>
             </div>
           )}
         </div>
 
-        {/* 2. 4-Card KPI Metrics Grid */}
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+        {/* 2. 4-Card KPI Metrics Grid (No AED prefix repeat in compact cards, zero truncation, consistent arrows) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Income KPI */}
-          <div className="ios-card p-3.5 bg-white space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-secondary">
-                Income
+          <div className="wall-card p-3.5 bg-card space-y-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[12px] font-medium text-secondary">
+                Income ({baseCurrency})
               </span>
-              <span className="w-6 h-6 rounded-full bg-success/10 text-success flex items-center justify-center">
-                <ArrowDownLeft className="w-3.5 h-3.5" />
+              <span className="w-7 h-7 rounded-lg bg-success-bg text-success flex items-center justify-center shrink-0">
+                <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2.4} />
               </span>
             </div>
-            <p className="text-sm sm:text-base font-black text-foreground truncate">
-              {formatCurrency(analytics.totalIncome, baseCurrency)}
+            <p className="text-[17px] sm:text-[20px] leading-[23px] tabular-nums font-bold text-success break-words">
+              +{formatMetricNumber(analytics.totalIncome)}
             </p>
-            <div className="flex items-center justify-between gap-1 text-[10px]">
-              <span className="text-secondary font-medium">{analytics.incomeCount} txns</span>
+            <div className="flex items-center justify-between gap-1 text-[12px]">
+              <span className="text-secondary">{analytics.incomeCount} txns</span>
               {incomeDeltaPct !== null && (
                 <span
                   className={cn(
-                    'font-bold',
+                    'font-semibold tabular-nums',
                     incomeDeltaPct >= 0 ? 'text-success' : 'text-danger'
                   )}
                 >
@@ -979,24 +999,24 @@ export function AnalyticsClient({
           </div>
 
           {/* Expense KPI */}
-          <div className="ios-card p-3.5 bg-white space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-secondary">
-                Expenses
+          <div className="wall-card p-3.5 bg-card space-y-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[12px] font-medium text-secondary">
+                Expenses ({baseCurrency})
               </span>
-              <span className="w-6 h-6 rounded-full bg-danger/10 text-danger flex items-center justify-center">
-                <ArrowUpRight className="w-3.5 h-3.5" />
+              <span className="w-7 h-7 rounded-lg bg-danger-bg text-danger flex items-center justify-center shrink-0">
+                <ArrowDownRight className="w-3.5 h-3.5" strokeWidth={2.4} />
               </span>
             </div>
-            <p className="text-sm sm:text-base font-black text-foreground truncate">
-              {formatCurrency(analytics.totalExpense, baseCurrency)}
+            <p className="text-[17px] sm:text-[20px] leading-[23px] tabular-nums font-bold text-danger break-words">
+              −{formatMetricNumber(analytics.totalExpense)}
             </p>
-            <div className="flex items-center justify-between gap-1 text-[10px]">
-              <span className="text-secondary font-medium">{analytics.expenseCount} txns</span>
+            <div className="flex items-center justify-between gap-1 text-[12px]">
+              <span className="text-secondary">{analytics.expenseCount} txns</span>
               {expenseDeltaPct !== null && (
                 <span
                   className={cn(
-                    'font-bold',
+                    'font-semibold tabular-nums',
                     expenseDeltaPct <= 0 ? 'text-success' : 'text-danger'
                   )}
                 >
@@ -1008,541 +1028,612 @@ export function AnalyticsClient({
           </div>
 
           {/* Daily Burn Rate + Forecast */}
-          <div className="ios-card p-3.5 bg-white space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-secondary">
-                Daily Avg
+          <div className="wall-card p-3.5 bg-card space-y-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[12px] font-medium text-secondary">
+                Daily Avg ({baseCurrency})
               </span>
-              <span className="w-6 h-6 rounded-full bg-warning/10 text-warning flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg bg-warning/15 text-warning flex items-center justify-center shrink-0">
                 <Flame className="w-3.5 h-3.5" />
               </span>
             </div>
-            <p className="text-sm sm:text-base font-black text-foreground truncate">
-              {formatCurrency(analytics.avgDailySpend, baseCurrency)}
+            <p className="text-[17px] sm:text-[20px] leading-[23px] tabular-nums font-bold text-foreground break-words">
+              {formatMetricNumber(analytics.avgDailySpend)}
             </p>
-            <p className="text-[10px] text-secondary font-medium truncate">
+            <p className="text-[12px] text-secondary tabular-nums">
               {analytics.projectedSpend !== null
-                ? `Est. month: ${formatCurrency(analytics.projectedSpend, baseCurrency)}`
+                ? `Est: ${formatMetricNumber(analytics.projectedSpend)}`
                 : 'Per active day'}
             </p>
           </div>
 
           {/* Avg Ticket & Activity */}
-          <div className="ios-card p-3.5 bg-white space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-secondary">
-                Avg Expense
+          <div className="wall-card p-3.5 bg-card space-y-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[12px] font-medium text-secondary">
+                Avg Ticket ({baseCurrency})
               </span>
-              <span className="w-6 h-6 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+              <span className="w-7 h-7 rounded-lg bg-primary-soft text-primary-text flex items-center justify-center shrink-0">
                 <Activity className="w-3.5 h-3.5" />
               </span>
             </div>
-            <p className="text-sm sm:text-base font-black text-foreground truncate">
-              {formatCurrency(analytics.avgExpenseTicket, baseCurrency)}
+            <p className="text-[17px] sm:text-[20px] leading-[23px] tabular-nums font-bold text-foreground break-words">
+              {formatMetricNumber(analytics.avgExpenseTicket)}
             </p>
-            <p className="text-[10px] text-secondary font-medium truncate">
-              {periodTransactions.length} total activities
+            <p className="text-[12px] text-secondary">
+              {periodTransactions.length} activities
             </p>
           </div>
         </div>
 
-        {/* 3. Interactive Trend Chart (Daily Spend Curve vs 6-Month Cashflow) */}
-        <div className="ios-card p-4 sm:p-5 bg-white">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 className="text-xs font-bold text-secondary uppercase tracking-widest">
-                {effectiveTrendMode === 'daily' ? 'Daily Spending Trend' : '6-Month Cash Flow'}
-              </h3>
-              <p className="text-[11px] text-secondary/80 mt-0.5">
-                {effectiveTrendMode === 'daily'
-                  ? 'Day-by-day outflow & inflow curve'
-                  : 'Monthly income vs expense comparison'}
-              </p>
-            </div>
-
-            {analytics.dailySeries.length > 0 && (
-              <div className="flex bg-background p-0.5 rounded-lg shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setTrendMode('daily')}
-                  className={cn(
-                    'px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer',
-                    effectiveTrendMode === 'daily'
-                      ? 'bg-white text-foreground shadow-2xs'
-                      : 'text-secondary'
-                  )}
-                >
-                  Daily
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTrendMode('monthly')}
-                  className={cn(
-                    'px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer',
-                    effectiveTrendMode === 'monthly'
-                      ? 'bg-white text-foreground shadow-2xs'
-                      : 'text-secondary'
-                  )}
-                >
-                  6M
-                </button>
+        {/* 3 & 4. Interactive Trend Chart + Category Breakdown */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="wall-card p-5 bg-card">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 className="text-[15px] leading-[20px] font-bold text-foreground">
+                  {effectiveTrendMode === 'daily' ? 'Daily Spending Trend' : '6-Month Cash Flow'}
+                </h3>
+                <p className="text-[12px] text-secondary">
+                  {effectiveTrendMode === 'daily'
+                    ? 'Day-by-day outflow & inflow curve'
+                    : 'Monthly income vs expense comparison'}
+                </p>
               </div>
-            )}
-          </div>
 
-          <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              {effectiveTrendMode === 'daily' ? (
-                <AreaChart data={analytics.dailySeries}>
-                  <defs>
-                    <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#FF3B30" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#FF3B30" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#34C759" stopOpacity={0.24} />
-                      <stop offset="95%" stopColor="#34C759" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F2F2F7" />
-                  <XAxis
-                    dataKey="label"
-                    axisLine={false}
-                    tickLine={false}
-                    minTickGap={16}
-                    tick={{ fontSize: 10, fill: '#8E8E93' }}
-                  />
-                  <YAxis hide />
-                  <Tooltip
-                    formatter={(val: unknown, name: unknown) => [
-                      formatCurrency(Number(val) || 0, baseCurrency),
-                      String(name) === 'expense' ? 'Expense' : 'Income',
-                    ]}
-                    labelFormatter={(_, payload) =>
-                      payload?.[0]?.payload?.fullDate || ''
-                    }
-                    contentStyle={{
-                      borderRadius: '12px',
-                      border: 'none',
-                      boxShadow: '0 6px 18px rgba(0,0,0,0.12)',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="income"
-                    stroke="#34C759"
-                    strokeWidth={2}
-                    fillOpacity={1}
-                    fill="url(#incomeGrad)"
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="expense"
-                    stroke="#FF3B30"
-                    strokeWidth={2.2}
-                    fillOpacity={1}
-                    fill="url(#expenseGrad)"
-                  />
-                </AreaChart>
-              ) : (
-                <BarChart data={monthlyTrendSeries}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F2F2F7" />
-                  <XAxis
-                    dataKey="name"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 10, fill: '#8E8E93' }}
-                  />
-                  <YAxis hide />
-                  <Tooltip
-                    cursor={{ fill: '#F2F2F7' }}
-                    formatter={(val: unknown, name: unknown) => [
-                      formatCurrency(Number(val) || 0, baseCurrency),
-                      String(name) === 'income' ? 'Income' : 'Expense',
-                    ]}
-                    contentStyle={{
-                      borderRadius: '12px',
-                      border: 'none',
-                      boxShadow: '0 6px 18px rgba(0,0,0,0.12)',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Bar dataKey="income" fill="#34C759" radius={[5, 5, 0, 0]} barSize={16} />
-                  <Bar dataKey="expense" fill="#FF3B30" radius={[5, 5, 0, 0]} barSize={16} />
-                </BarChart>
+              {analytics.dailySeries.length > 0 && (
+                <div className="flex bg-surface-raised p-1 rounded-xl border border-border shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setTrendMode('daily')}
+                    className={cn(
+                      'min-h-[32px] px-2.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer wall-focus',
+                      effectiveTrendMode === 'daily'
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-secondary hover:text-foreground'
+                    )}
+                  >
+                    Daily
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTrendMode('monthly')}
+                    className={cn(
+                      'min-h-[32px] px-2.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer wall-focus',
+                      effectiveTrendMode === 'monthly'
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-secondary hover:text-foreground'
+                    )}
+                  >
+                    6M
+                  </button>
+                </div>
               )}
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* 4. Category Breakdown Donut + Ranked Progress Bars (Expense / Income Switcher) */}
-        <div className="ios-card p-4 sm:p-5 bg-white">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h3 className="text-xs font-bold text-secondary uppercase tracking-widest">
-              Category Breakdown
-            </h3>
-            <div className="flex bg-background p-0.5 rounded-lg shrink-0">
-              <button
-                type="button"
-                onClick={() => setCategoryTab('expense')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer',
-                  categoryTab === 'expense'
-                    ? 'bg-white text-foreground shadow-2xs'
-                    : 'text-secondary'
-                )}
-              >
-                Expenses
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategoryTab('income')}
-                className={cn(
-                  'px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer',
-                  categoryTab === 'income'
-                    ? 'bg-white text-foreground shadow-2xs'
-                    : 'text-secondary'
-                )}
-              >
-                Income
-              </button>
             </div>
-          </div>
 
-          {activeCategories.length === 0 ? (
-            <div className="py-10 text-center text-xs text-secondary font-medium">
-              No {categoryTab} categories recorded in this period.
-            </div>
-          ) : (
-            <>
-              <div className="relative h-56 w-full flex items-center justify-center">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={activeCategories}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={62}
-                      outerRadius={84}
-                      paddingAngle={4}
-                      dataKey="value"
-                    >
-                      {activeCategories.map((entry, idx) => (
-                        <Cell
-                          key={entry.id}
-                          fill={entry.color || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]}
-                        />
-                      ))}
-                    </Pie>
+            <div
+              className="h-60 w-full pt-2"
+              onMouseEnter={() => setIsTrendActive(true)}
+              onMouseLeave={() => setIsTrendActive(false)}
+              onTouchStart={() => setIsTrendActive(true)}
+              onTouchEnd={() => setIsTrendActive(false)}
+              onTouchCancel={() => setIsTrendActive(false)}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                {effectiveTrendMode === 'daily' ? (
+                  <AreaChart
+                    data={analytics.dailySeries}
+                    accessibilityLayer={false}
+                    margin={{ top: 18, right: 8, left: 8, bottom: 0 }}
+                  >
+                    <defs>
+                      <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#EF4444" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#EF4444" stopOpacity={0} />
+                      </linearGradient>
+                      <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#10B981" stopOpacity={0.24} />
+                        <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--chart-grid)" />
+                    <XAxis
+                      dataKey="label"
+                      axisLine={false}
+                      tickLine={false}
+                      minTickGap={16}
+                      tick={{ fontSize: 11, fill: 'var(--secondary)' }}
+                    />
+                    <YAxis
+                      hide
+                      domain={[
+                        0,
+                        (dataMax: number) => (dataMax > 0 ? Math.ceil(dataMax * 1.16) : 10),
+                      ]}
+                    />
                     <Tooltip
-                      formatter={(val: unknown) =>
-                        formatCurrency(Number(val) || 0, baseCurrency)
+                      active={isTrendActive ? undefined : false}
+                      formatter={(val: unknown, name: unknown) => [
+                        formatCurrency(Number(val) || 0, baseCurrency),
+                        String(name) === 'expense' ? 'Expense' : 'Income',
+                      ]}
+                      labelFormatter={(_, payload) =>
+                        payload?.[0]?.payload?.fullDate || ''
                       }
                       contentStyle={{
-                        borderRadius: '12px',
-                        border: 'none',
-                        boxShadow: '0 6px 18px rgba(0,0,0,0.12)',
+                        backgroundColor: 'var(--card)',
+                        borderRadius: '14px',
+                        border: '1px solid var(--border-strong)',
+                        color: 'var(--foreground)',
                         fontSize: '12px',
                       }}
                     />
-                  </PieChart>
-                </ResponsiveContainer>
+                    <Area
+                      type="monotone"
+                      dataKey="income"
+                      stroke="var(--success)"
+                      strokeWidth={2}
+                      fillOpacity={1}
+                      fill="url(#incomeGrad)"
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="expense"
+                      stroke="var(--danger)"
+                      strokeWidth={2.2}
+                      fillOpacity={1}
+                      fill="url(#expenseGrad)"
+                    />
+                  </AreaChart>
+                ) : (
+                  <BarChart
+                    data={monthlyTrendSeries}
+                    accessibilityLayer={false}
+                    margin={{ top: 18, right: 8, left: 8, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--chart-grid)" />
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: 'var(--secondary)' }}
+                    />
+                    <YAxis
+                      hide
+                      domain={[
+                        0,
+                        (dataMax: number) => (dataMax > 0 ? Math.ceil(dataMax * 1.15) : 10),
+                      ]}
+                    />
+                    <Tooltip
+                      active={isTrendActive ? undefined : false}
+                      cursor={{ fill: 'var(--chart-cursor)' }}
+                      formatter={(val: unknown, name: unknown) => [
+                        formatCurrency(Number(val) || 0, baseCurrency),
+                        String(name) === 'income' ? 'Income' : 'Expense',
+                      ]}
+                      contentStyle={{
+                        backgroundColor: 'var(--card)',
+                        borderRadius: '14px',
+                        border: '1px solid var(--border-strong)',
+                        color: 'var(--foreground)',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Bar dataKey="income" fill="var(--success)" radius={[6, 6, 0, 0]} barSize={16} />
+                    <Bar dataKey="expense" fill="var(--danger)" radius={[6, 6, 0, 0]} barSize={16} />
+                  </BarChart>
+                )}
+              </ResponsiveContainer>
+            </div>
+          </div>
 
-                {/* Center Donut Total Label */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-8 text-center">
-                  <span className="text-[9px] font-bold uppercase tracking-widest text-secondary">
-                    Total {categoryTab}
-                  </span>
-                  <span className="text-sm font-black text-foreground truncate max-w-[115px]">
-                    {formatCurrency(activeCategoryTotal, baseCurrency)}
-                  </span>
-                </div>
+          {/* 4. Category Breakdown Donut + Ranked Progress Bars (DB colors strictly preserved) */}
+          <div className="wall-card p-5 bg-card">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h3 className="text-[15px] leading-[20px] font-bold text-foreground whitespace-nowrap">
+                Categories
+              </h3>
+              <div className="flex bg-surface-raised p-1 rounded-xl border border-border shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setCategoryTab('expense')}
+                  className={cn(
+                    'min-h-[32px] px-2.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer wall-focus',
+                    categoryTab === 'expense'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-secondary hover:text-foreground'
+                  )}
+                >
+                  Expenses
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCategoryTab('income')}
+                  className={cn(
+                    'min-h-[32px] px-2.5 rounded-lg text-[12px] font-semibold transition-all cursor-pointer wall-focus',
+                    categoryTab === 'income'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-secondary hover:text-foreground'
+                  )}
+                >
+                  Income
+                </button>
               </div>
+            </div>
 
-              {/* Ranked Progress Bar Breakdown */}
-              <div className="mt-3 space-y-3.5">
-                {activeCategories.map((cat, idx) => {
-                  const pct =
-                    activeCategoryTotal > 0 ? (cat.value / activeCategoryTotal) * 100 : 0
-                  const barColor =
-                    cat.color || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]
-                  return (
-                    <div key={cat.id} className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="w-3 h-3 rounded-full shrink-0"
-                            style={{ backgroundColor: barColor }}
+            {activeCategories.length === 0 ? (
+              <div className="py-10 text-center text-[12px] text-secondary">
+                No {categoryTab} categories recorded in this period.
+              </div>
+            ) : (
+              <>
+                <div
+                  className="relative h-52 w-full flex items-center justify-center"
+                  onMouseEnter={() => setIsDonutActive(true)}
+                  onMouseLeave={() => setIsDonutActive(false)}
+                  onTouchStart={() => setIsDonutActive(true)}
+                  onTouchEnd={() => setIsDonutActive(false)}
+                  onTouchCancel={() => setIsDonutActive(false)}
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart accessibilityLayer={false}>
+                      <Pie
+                        data={activeCategories}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={58}
+                        outerRadius={80}
+                        paddingAngle={4}
+                        dataKey="value"
+                      >
+                        {activeCategories.map((entry, idx) => (
+                          <Cell
+                            key={entry.id}
+                            fill={entry.color || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]}
                           />
-                          <span className="font-bold truncate">{cat.name}</span>
-                          <span className="text-[10px] text-secondary shrink-0">
-                            ({cat.count})
-                          </span>
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        active={isDonutActive ? undefined : false}
+                        formatter={(val: unknown) =>
+                          formatCurrency(Number(val) || 0, baseCurrency)
+                        }
+                        contentStyle={{
+                          backgroundColor: 'var(--card)',
+                          borderRadius: '14px',
+                          border: '1px solid var(--border-strong)',
+                          color: 'var(--foreground)',
+                          fontSize: '12px',
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-8 text-center">
+                    <span className="text-[11px] font-semibold text-secondary capitalize">
+                      Total ({baseCurrency})
+                    </span>
+                    <span className="text-[14px] tabular-nums font-bold text-foreground whitespace-nowrap">
+                      {formatMetricNumber(activeCategoryTotal)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2.5">
+                  {activeCategories.map((cat, idx) => {
+                    const pct =
+                      activeCategoryTotal > 0 ? (cat.value / activeCategoryTotal) * 100 : 0
+                    const barColor =
+                      cat.color || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]
+                    return (
+                      <div key={cat.id} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[12px]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: barColor }}
+                            />
+                            <span className="font-semibold text-foreground truncate">{cat.name}</span>
+                            <span className="text-secondary shrink-0">
+                              ({cat.count})
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0 tabular-nums whitespace-nowrap">
+                            <span className="text-secondary">
+                              {pct.toFixed(1)}%
+                            </span>
+                            <span className="font-bold text-foreground">
+                              {formatCurrency(cat.value, baseCurrency)}
+                            </span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="text-[10px] font-bold text-secondary">
-                            {pct.toFixed(1)}%
-                          </span>
-                          <span className="font-black">
-                            {formatCurrency(cat.value, baseCurrency)}
-                          </span>
+                        <div className="h-1.5 w-full bg-surface-raised rounded-full overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${Math.max(2, pct)}%`, backgroundColor: barColor }}
+                          />
                         </div>
                       </div>
-                      <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.max(2, pct)}%`, backgroundColor: barColor }}
-                        />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </>
-          )}
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {/* 5. Day-of-Week Spending Pattern */}
         {analytics.totalExpense > 0 && (
-          <div className="ios-card p-4 sm:p-5 bg-white">
+          <div className="wall-card p-5 bg-card">
             <div className="flex items-center justify-between gap-2 mb-3">
               <div>
-                <h3 className="text-xs font-bold text-secondary uppercase tracking-widest">
+                <h3 className="text-[15px] leading-[20px] font-bold text-foreground">
                   Spending by Day of Week
                 </h3>
-                <p className="text-[11px] text-secondary/80 mt-0.5">
-                  Discover your highest-spending weekdays
+                <p className="text-[12px] text-secondary">
+                  Highest-spending weekdays
                 </p>
               </div>
               {analytics.peakWeekday && analytics.peakWeekday.expense > 0 && (
-                <span className="text-[10px] font-black bg-primary/10 text-primary px-2.5 py-1 rounded-full shrink-0">
+                <span className="text-[12px] font-semibold bg-primary-soft text-primary-text px-2.5 py-1 rounded-full shrink-0">
                   Peak: {analytics.peakWeekday.day}
                 </span>
               )}
             </div>
 
-            <div className="h-40 w-full">
+            <div
+              className="h-44 w-full"
+              onMouseEnter={() => setIsWeekdayActive(true)}
+              onMouseLeave={() => setIsWeekdayActive(false)}
+              onTouchStart={() => setIsWeekdayActive(true)}
+              onTouchEnd={() => setIsWeekdayActive(false)}
+              onTouchCancel={() => setIsWeekdayActive(false)}
+            >
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={analytics.weekdaySeries}>
+                <BarChart
+                  data={analytics.weekdaySeries}
+                  accessibilityLayer={false}
+                  margin={{ top: 14, right: 6, left: 6, bottom: 0 }}
+                >
                   <XAxis
                     dataKey="day"
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fontSize: 10, fill: '#8E8E93' }}
+                    tick={{ fontSize: 11, fill: 'var(--secondary)' }}
                   />
-                  <YAxis hide />
+                  <YAxis
+                    hide
+                    domain={[
+                      0,
+                      (dataMax: number) => (dataMax > 0 ? Math.ceil(dataMax * 1.15) : 10),
+                    ]}
+                  />
                   <Tooltip
-                    cursor={{ fill: '#F2F2F7' }}
+                    active={isWeekdayActive ? undefined : false}
+                    cursor={{ fill: 'var(--chart-cursor)' }}
                     formatter={(val: unknown) => [
                       formatCurrency(Number(val) || 0, baseCurrency),
                       'Spent',
                     ]}
                     contentStyle={{
-                      borderRadius: '12px',
-                      border: 'none',
-                      boxShadow: '0 6px 18px rgba(0,0,0,0.12)',
+                      backgroundColor: 'var(--card)',
+                      borderRadius: '14px',
+                      border: '1px solid var(--border-strong)',
+                      color: 'var(--foreground)',
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="expense" fill="#007AFF" radius={[6, 6, 0, 0]} barSize={22} />
+                  <Bar dataKey="expense" fill="var(--primary)" radius={[6, 6, 0, 0]} barSize={24} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
         )}
 
-        {/* 6. Wallet / Account Activity Breakdown */}
+        {/* 6. Wallet Activity Breakdown (No "11 t…" truncation + Foreign currency conversion note e.g. SBI INR) */}
         {analytics.accountBreakdown.length > 0 && (
-          <div className="ios-card p-4 sm:p-5 bg-white space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold text-secondary uppercase tracking-widest">
+          <div className="wall-card p-5 bg-card space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[15px] leading-[20px] font-bold text-foreground">
                 Wallet Activity
               </h3>
-              <span className="text-[10px] font-bold text-secondary">
-                {analytics.transferCount} transfers
+              <span className="text-[12px] font-medium text-secondary whitespace-nowrap">
+                {analytics.transferCount} {analytics.transferCount === 1 ? 'transfer' : 'transfers'}
               </span>
             </div>
 
-            <div className="divide-y divide-border/40">
-              {analytics.accountBreakdown.map((item) => (
-                <div
-                  key={item.account.id}
-                  className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <AccountIconBadge
-                      icon={item.account.icon}
-                      type={item.account.type}
-                      color={item.account.color}
-                      name={item.account.name}
-                      containerClassName="w-10 h-10 rounded-xl shadow-2xs"
-                      iconClassName="w-4 h-4"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold truncate">{item.account.name}</p>
-                      <p className="text-[10px] text-secondary font-medium">
-                        Bal: {formatCurrency(item.account.balance, item.account.currency)} •{' '}
-                        {item.txCount} txns
+            <div className="divide-y divide-border">
+              {analytics.accountBreakdown.map((item) => {
+                const isForeign = item.account.currency !== baseCurrency
+                const convertedBal = isForeign
+                  ? toBaseCurrency(item.account.balance, item.account.currency, baseCurrency)
+                  : null
+
+                return (
+                  <div
+                    key={item.account.id}
+                    className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <AccountIconBadge
+                        icon={item.account.icon}
+                        type={item.account.type}
+                        color={item.account.color}
+                        name={item.account.name}
+                        containerClassName="w-10 h-10 rounded-xl"
+                        iconClassName="w-5 h-5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="text-[14px] sm:text-[15px] font-semibold text-foreground truncate">
+                            {item.account.name}
+                          </p>
+                          <span className="px-1.5 py-0.5 rounded-md bg-surface-raised border border-border text-[11px] leading-none font-semibold text-secondary whitespace-nowrap shrink-0">
+                            {item.txCount} {item.txCount === 1 ? 'txn' : 'txns'}
+                          </span>
+                        </div>
+                        <p className="text-[12px] leading-[16px] text-secondary tabular-nums mt-0.5 whitespace-nowrap">
+                          {formatCurrency(item.account.balance, item.account.currency)}
+                          {convertedBal !== null && (
+                            <span> · ≈ {formatCurrency(convertedBal, baseCurrency)}</span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0 text-[12px] tabular-nums space-y-0.5">
+                      <p className="font-bold text-success whitespace-nowrap">
+                        + {formatCurrency(item.inflow, baseCurrency)}
+                      </p>
+                      <p className="font-bold text-danger whitespace-nowrap">
+                        − {formatCurrency(item.outflow, baseCurrency)}
                       </p>
                     </div>
                   </div>
-
-                  <div className="text-right shrink-0 text-xs space-y-0.5">
-                    <p className="font-bold text-success">
-                      +{formatCurrency(item.inflow, baseCurrency)}
-                    </p>
-                    <p className="font-bold text-danger">
-                      -{formatCurrency(item.outflow, baseCurrency)}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
 
-        {/* 7. Personal Financial Records & Highlights */}
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5 ml-1">
-            <Award className="w-4 h-4 text-primary" />
-            <h3 className="text-xs font-bold text-secondary uppercase tracking-widest">
-              Period Records & Highlights
+        {/* 7. Period Records & Highlights (Never truncate amounts) */}
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Award className="w-4 h-4 text-primary-text" />
+            <h3 className="text-[15px] leading-[20px] font-bold text-foreground">
+              Period Highlights ({baseCurrency})
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            {/* Biggest Single Expense */}
-            <div className="ios-card p-3.5 bg-white space-y-1">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-danger">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="wall-card p-3.5 bg-card space-y-1">
+              <p className="text-[12px] font-semibold text-danger">
                 Largest Expense
               </p>
               {analytics.biggestExpense ? (
                 <>
-                  <p className="text-sm font-black truncate">
-                    {formatCurrency(analytics.biggestExpense.baseAmount, baseCurrency)}
+                  <p className="text-[17px] leading-[22px] tabular-nums font-bold text-foreground break-words">
+                    −{formatMetricNumber(analytics.biggestExpense.baseAmount)}
                   </p>
-                  <p className="text-[10px] text-secondary truncate">
+                  <p className="text-[12px] text-secondary truncate">
                     {analytics.biggestExpense.tx.note ||
                       unwrap(analytics.biggestExpense.tx.category)?.name ||
                       'Expense'}
                   </p>
-                  <p className="text-[9px] text-secondary/70 font-medium">
+                  <p className="text-[12px] text-secondary">
                     {analytics.biggestExpense.tx.date}
                   </p>
                 </>
               ) : (
-                <p className="text-xs text-secondary">—</p>
+                <p className="text-[12px] text-secondary">—</p>
               )}
             </div>
 
-            {/* Biggest Single Income */}
-            <div className="ios-card p-3.5 bg-white space-y-1">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-success">
+            <div className="wall-card p-3.5 bg-card space-y-1">
+              <p className="text-[12px] font-semibold text-success">
                 Largest Income
               </p>
               {analytics.biggestIncome ? (
                 <>
-                  <p className="text-sm font-black truncate">
-                    {formatCurrency(analytics.biggestIncome.baseAmount, baseCurrency)}
+                  <p className="text-[17px] leading-[22px] tabular-nums font-bold text-foreground break-words">
+                    +{formatMetricNumber(analytics.biggestIncome.baseAmount)}
                   </p>
-                  <p className="text-[10px] text-secondary truncate">
+                  <p className="text-[12px] text-secondary truncate">
                     {analytics.biggestIncome.tx.note ||
                       unwrap(analytics.biggestIncome.tx.category)?.name ||
                       'Income'}
                   </p>
-                  <p className="text-[9px] text-secondary/70 font-medium">
+                  <p className="text-[12px] text-secondary">
                     {analytics.biggestIncome.tx.date}
                   </p>
                 </>
               ) : (
-                <p className="text-xs text-secondary">—</p>
+                <p className="text-[12px] text-secondary">—</p>
               )}
             </div>
 
-            {/* Highest Spending Day */}
-            <div className="ios-card p-3.5 bg-white space-y-1">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-warning">
+            <div className="wall-card p-3.5 bg-card space-y-1">
+              <p className="text-[12px] font-semibold text-warning">
                 Peak Spend Day
               </p>
               {analytics.highestSpendDay ? (
                 <>
-                  <p className="text-sm font-black truncate">
-                    {formatCurrency(analytics.highestSpendDay.amount, baseCurrency)}
+                  <p className="text-[17px] leading-[22px] tabular-nums font-bold text-foreground break-words">
+                    {formatMetricNumber(analytics.highestSpendDay.amount)}
                   </p>
-                  <p className="text-[10px] text-secondary truncate">
+                  <p className="text-[12px] text-secondary truncate">
                     {format(parseISO(analytics.highestSpendDay.date), 'EEE, MMM d')}
                   </p>
                 </>
               ) : (
-                <p className="text-xs text-secondary">—</p>
+                <p className="text-[12px] text-secondary">—</p>
               )}
             </div>
 
-            {/* Most Frequent Category */}
-            <div className="ios-card p-3.5 bg-white space-y-1">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-primary">
+            <div className="wall-card p-3.5 bg-card space-y-1">
+              <p className="text-[12px] font-semibold text-primary-text">
                 Most Frequent
               </p>
               {analytics.mostFrequentCategory ? (
                 <>
-                  <p className="text-sm font-black truncate">
+                  <p className="text-[16px] leading-[22px] font-bold text-foreground truncate">
                     {analytics.mostFrequentCategory.name}
                   </p>
-                  <p className="text-[10px] text-secondary truncate">
+                  <p className="text-[12px] text-secondary">
                     {analytics.mostFrequentCategory.count}{' '}
                     {analytics.mostFrequentCategory.count === 1 ? 'expense' : 'expenses'}
                   </p>
                 </>
               ) : (
-                <p className="text-xs text-secondary">—</p>
+                <p className="text-[12px] text-secondary">—</p>
               )}
             </div>
           </div>
         </div>
 
-        {/* 8. Top 5 Largest Transactions Leaderboard (Tap any row to Edit in Bottom Sheet!) */}
+        {/* 8. Top Records Leaderboard (Heading never wraps, amounts never truncate) */}
         {(analytics.topExpenses.length > 0 || analytics.topIncomes.length > 0) && (
-          <div className="ios-card p-4 sm:p-5 bg-white">
+          <div className="wall-card p-5 bg-card">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <h3 className="text-xs font-bold text-secondary uppercase tracking-widest">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Sparkles className="w-4 h-4 text-primary-text shrink-0" />
+                <h3 className="text-[15px] leading-[20px] font-bold text-foreground whitespace-nowrap">
                   Top Records
                 </h3>
               </div>
-              <div className="flex bg-background p-0.5 rounded-lg shrink-0">
+              <div className="flex bg-surface-raised p-1 rounded-xl border border-border shrink-0">
                 <button
                   type="button"
                   onClick={() => setRecordsTab('expenses')}
                   className={cn(
-                    'px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer',
+                    'min-h-[32px] px-2.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-all cursor-pointer wall-focus',
                     recordsTab === 'expenses'
-                      ? 'bg-white text-foreground shadow-2xs'
-                      : 'text-secondary'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-secondary hover:text-foreground'
                   )}
                 >
-                  Top Expenses
+                  Expenses
                 </button>
                 <button
                   type="button"
                   onClick={() => setRecordsTab('incomes')}
                   className={cn(
-                    'px-2.5 py-1 rounded-md text-[10px] font-bold transition-all cursor-pointer',
+                    'min-h-[32px] px-2.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-all cursor-pointer wall-focus',
                     recordsTab === 'incomes'
-                      ? 'bg-white text-foreground shadow-2xs'
-                      : 'text-secondary'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'text-secondary hover:text-foreground'
                   )}
                 >
-                  Top Incomes
+                  Income
                 </button>
               </div>
             </div>
 
-            <div className="divide-y divide-border/40">
+            <div className="divide-y divide-border">
               {(recordsTab === 'expenses' ? analytics.topExpenses : analytics.topIncomes)
                 .length === 0 ? (
-                <p className="py-6 text-center text-xs text-secondary">
+                <p className="py-6 text-center text-[12px] text-secondary">
                   No {recordsTab} in this period.
                 </p>
               ) : (
@@ -1568,30 +1659,30 @@ export function AnalyticsClient({
                             exchange_rate: tx.exchange_rate,
                           })
                         }
-                        className="w-full py-3 first:pt-1 last:pb-0 flex items-center justify-between gap-3 text-left active:bg-gray-50 transition-colors cursor-pointer"
+                        className="w-full py-3 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 text-left hover:bg-surface-hover active:bg-surface-hover transition-colors cursor-pointer wall-focus"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-6 h-6 rounded-full bg-background text-[11px] font-black text-secondary flex items-center justify-center shrink-0">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <span className="w-7 h-7 rounded-full bg-surface-raised border border-border text-[11px] font-bold text-secondary flex items-center justify-center shrink-0">
                             #{idx + 1}
                           </span>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold truncate">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[14px] leading-[19px] font-semibold text-foreground line-clamp-2 break-words">
                               {tx.note || cat?.name || tx.type}
                             </p>
-                            <p className="text-[10px] text-secondary truncate">
-                              {tx.date} • {acc?.name}
-                              {cat?.name ? ` • ${cat.name}` : ''}
+                            <p className="text-[12px] text-secondary truncate mt-0.5">
+                              {acc?.name}
+                              {cat?.name && tx.note ? ` · ${cat.name}` : ''} · {tx.date}
                             </p>
                           </div>
                         </div>
 
                         <span
                           className={cn(
-                            'text-sm font-black shrink-0',
+                            'text-[14px] sm:text-[15px] tabular-nums font-bold whitespace-nowrap shrink-0',
                             tx.type === 'income' ? 'text-success' : 'text-danger'
                           )}
                         >
-                          {tx.type === 'income' ? '+' : '-'}
+                          {tx.type === 'income' ? '+ ' : '− '}
                           {formatCurrency(tx.amount, acc?.currency || baseCurrency)}
                         </span>
                       </button>
@@ -1604,19 +1695,16 @@ export function AnalyticsClient({
         )}
       </div>
 
-      {/* Draggable iOS Analytics Filter Bottom Sheet */}
+      {/* Draggable Stats Filter Bottom Sheet */}
       <DraggableBottomSheet
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
-        title="Analytics Filters"
+        title="Stats Filters"
         subtitle="Filter all charts, KPIs, and records by period, wallet, or category"
       >
         <div className="space-y-5">
-          {/* Time Period Presets */}
           <div className="space-y-2">
-            <p className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
-              Time Period
-            </p>
+            <p className="text-[12px] font-semibold text-secondary">Time Period</p>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { id: 'this_month', label: 'This Month' },
@@ -1631,10 +1719,10 @@ export function AnalyticsClient({
                   type="button"
                   onClick={() => applyPreset(item.id as PeriodPreset)}
                   className={cn(
-                    'px-3 py-2.5 rounded-xl text-xs font-bold border text-left transition-all active:scale-95',
+                    'min-h-[44px] px-3.5 rounded-xl text-[13px] font-semibold text-left wall-focus cursor-pointer',
                     preset === item.id
-                      ? 'bg-primary text-white border-primary shadow-xs'
-                      : 'bg-white text-foreground border-border/60'
+                      ? 'wall-btn-primary shadow-xs'
+                      : 'wall-btn-surface'
                   )}
                 >
                   {item.label}
@@ -1643,14 +1731,11 @@ export function AnalyticsClient({
             </div>
           </div>
 
-          {/* Custom Date Range */}
           <div className="space-y-2">
-            <p className="text-[10px] font-bold text-secondary uppercase tracking-widest ml-1">
-              Custom Date Range
-            </p>
-            <div className="ios-card overflow-hidden">
-              <div className="px-4 py-3 flex items-center justify-between gap-3 border-b border-border bg-white">
-                <span className="text-xs font-medium text-secondary">From</span>
+            <p className="text-[12px] font-semibold text-secondary">Custom Date Range</p>
+            <div className="wall-card overflow-hidden divide-y divide-border">
+              <div className="px-4 min-h-[48px] flex items-center justify-between gap-4 bg-card">
+                <span className="text-[13px] font-medium text-secondary">From</span>
                 <input
                   type="date"
                   value={draftStart}
@@ -1664,11 +1749,11 @@ export function AnalyticsClient({
                       setEndDate(en)
                     }
                   }}
-                  className="text-xs font-bold outline-none bg-transparent text-right"
+                  className="text-[13px] font-semibold text-foreground outline-none bg-transparent text-right"
                 />
               </div>
-              <div className="px-4 py-3 flex items-center justify-between gap-3 bg-white">
-                <span className="text-xs font-medium text-secondary">To</span>
+              <div className="px-4 min-h-[48px] flex items-center justify-between gap-4 bg-card">
+                <span className="text-[13px] font-medium text-secondary">To</span>
                 <input
                   type="date"
                   value={draftEnd}
@@ -1682,27 +1767,24 @@ export function AnalyticsClient({
                       setEndDate(en)
                     }
                   }}
-                  className="text-xs font-bold outline-none bg-transparent text-right"
+                  className="text-[13px] font-semibold text-foreground outline-none bg-transparent text-right"
                 />
               </div>
             </div>
           </div>
 
-          {/* Accounts Filter */}
           {accounts.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between ml-1">
-                <div className="flex items-center gap-1.5">
-                  <Wallet className="w-3.5 h-3.5 text-secondary" />
-                  <p className="text-[10px] font-bold text-secondary uppercase tracking-widest">
-                    Wallets
-                  </p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-secondary" />
+                  <p className="text-[12px] font-semibold text-secondary">Wallets</p>
                 </div>
                 {selectedAccounts.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setSelectedAccounts([])}
-                    className="text-[10px] font-bold text-primary"
+                    className="text-[12px] font-semibold text-primary-text cursor-pointer"
                   >
                     Clear
                   </button>
@@ -1717,15 +1799,15 @@ export function AnalyticsClient({
                       type="button"
                       onClick={() => toggleAccount(acc.id)}
                       className={cn(
-                        'px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all active:scale-95',
+                        'min-h-[40px] px-3.5 rounded-xl text-[13px] font-semibold border flex items-center gap-2 transition-all active:scale-95 wall-focus cursor-pointer',
                         active
-                          ? 'bg-primary/10 text-primary border-primary'
-                          : 'bg-white text-foreground border-border/60'
+                          ? 'bg-primary-soft text-primary-text border-primary'
+                          : 'wall-btn-surface'
                       )}
                     >
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: acc.color || '#007AFF' }}
+                        style={{ backgroundColor: acc.color || '#3B82F6' }}
                       />
                       <span>{acc.name}</span>
                       {active && <Check className="w-3.5 h-3.5 shrink-0" />}
@@ -1736,21 +1818,18 @@ export function AnalyticsClient({
             </div>
           )}
 
-          {/* Categories Filter */}
           {categories.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between ml-1">
-                <div className="flex items-center gap-1.5">
-                  <Tag className="w-3.5 h-3.5 text-secondary" />
-                  <p className="text-[10px] font-bold text-secondary uppercase tracking-widest">
-                    Categories
-                  </p>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-secondary" />
+                  <p className="text-[12px] font-semibold text-secondary">Categories</p>
                 </div>
                 {selectedCategories.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setSelectedCategories([])}
-                    className="text-[10px] font-bold text-primary"
+                    className="text-[12px] font-semibold text-primary-text cursor-pointer"
                   >
                     Clear
                   </button>
@@ -1765,10 +1844,10 @@ export function AnalyticsClient({
                       type="button"
                       onClick={() => toggleCategory(cat.id)}
                       className={cn(
-                        'px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition-all active:scale-95',
+                        'min-h-[40px] px-3.5 rounded-xl text-[13px] font-semibold border flex items-center gap-2 transition-all active:scale-95 wall-focus cursor-pointer',
                         active
-                          ? 'bg-primary/10 text-primary border-primary'
-                          : 'bg-white text-foreground border-border/60'
+                          ? 'bg-primary-soft text-primary-text border-primary'
+                          : 'wall-btn-surface'
                       )}
                     >
                       <span
@@ -1776,7 +1855,7 @@ export function AnalyticsClient({
                         style={{ backgroundColor: cat.color || '#94A3B8' }}
                       />
                       <span>{cat.name}</span>
-                      {active && <Check className="w-3 h-3 shrink-0" />}
+                      {active && <Check className="w-3.5 h-3.5 shrink-0" />}
                     </button>
                   )
                 })}
@@ -1785,17 +1864,19 @@ export function AnalyticsClient({
           )}
 
           <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={resetAll}
-              className="flex-1 bg-gray-200/80 text-secondary py-3.5 rounded-2xl font-bold active:scale-95 transition-all"
-            >
-              Reset
-            </button>
+            {!isDefaultState && (
+              <button
+                type="button"
+                onClick={resetAll}
+                className="flex-1 h-12 rounded-2xl wall-btn-surface wall-focus text-[14px] font-semibold cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsFilterOpen(false)}
-              className="flex-2 bg-primary text-white py-3.5 px-6 rounded-2xl font-bold shadow-lg shadow-primary/20 active:scale-95 transition-all"
+              className="flex-2 w-full h-12 px-6 rounded-2xl wall-btn-primary wall-focus text-[15px] font-semibold shadow-sm cursor-pointer"
             >
               Apply ({periodTransactions.length} txns)
             </button>

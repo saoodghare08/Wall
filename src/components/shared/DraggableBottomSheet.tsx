@@ -32,7 +32,7 @@ export function DraggableBottomSheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-90"
+            className="fixed inset-0 bg-black/55 backdrop-blur-xs z-90"
           />
           <motion.div
             initial={{ y: '100%' }}
@@ -49,22 +49,22 @@ export function DraggableBottomSheet({
                 onClose()
               }
             }}
-            className="fixed inset-x-0 bottom-0 z-100 bg-background ios-sheet max-h-[90vh] flex flex-col shadow-2xl"
+            className="fixed inset-x-0 bottom-0 z-100 max-w-xl mx-auto bg-background border-t border-x border-border-strong ios-sheet max-h-[90vh] flex flex-col shadow-2xl"
           >
             {/* Draggable Sheet Grabber & Header */}
             <div
               onPointerDown={(e) => dragControls.start(e)}
               style={{ touchAction: 'none' }}
-              className="bg-white ios-sheet px-4 sm:px-5 pt-2.5 pb-3.5 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none"
+              className="bg-card ios-sheet px-6 pt-2 pb-4 border-b border-border shrink-0 cursor-grab active:cursor-grabbing select-none"
             >
-              <div className="py-1.5 -mt-1 mb-1.5 flex justify-center">
-                <div className="w-11 h-1.5 bg-gray-300 hover:bg-gray-400 active:bg-gray-400 rounded-full transition-colors" />
+              <div className="py-2 flex justify-center">
+                <div className="w-12 h-1.5 bg-border-strong rounded-full transition-colors" />
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold truncate">{title}</h3>
+                  <h3 className="t-title font-bold text-foreground truncate">{title}</h3>
                   {subtitle && (
-                    <p className="text-[11px] text-secondary font-medium truncate">{subtitle}</p>
+                    <p className="t-meta text-secondary truncate">{subtitle}</p>
                   )}
                 </div>
                 <button
@@ -72,9 +72,9 @@ export function DraggableBottomSheet({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={onClose}
                   aria-label="Close"
-                  className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-secondary active:scale-90 transition-transform cursor-pointer shrink-0"
+                  className="w-12 h-12 rounded-2xl wall-btn-surface wall-focus flex items-center justify-center text-secondary shrink-0 cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
@@ -82,7 +82,7 @@ export function DraggableBottomSheet({
             {/* Scrollable Body */}
             <div
               className={cn(
-                'p-4 sm:p-5 overflow-y-auto overflow-x-hidden pb-12',
+                'p-6 overflow-y-auto overflow-x-hidden pb-12',
                 bodyClassName
               )}
             >
